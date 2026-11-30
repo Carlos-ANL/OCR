@@ -120,6 +120,30 @@ tr.revisar td{background:#fff4e0}tr.revisar td:first-child{box-shadow:inset 4px 
 .ficha-item pre{margin:6px 0 2px;white-space:pre-wrap;font:.78rem/1.45 var(--mono);background:#f6f9f8;border:1px solid var(--linea);border-radius:6px;padding:8px 10px;max-height:240px;overflow:auto}
 .dato h3{font-weight:500}
 @media(max-width:760px){.area{grid-template-columns:1fr}.area>div+div{border-left:0;border-top:1px solid var(--linea)}.par{grid-template-columns:1fr;gap:0}}
+
+body{font-size:15.5px;line-height:1.45}
+.bienes td{padding:11px 8px}.bienes td textarea{font-size:1.02rem}
+.bienes .enlace{margin-top:4px;font-family:var(--mono);font-size:.76rem}
+.barra-fichas{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;background:#fafcfb;border-bottom:1px solid var(--linea)}
+.ficha-bien{border-top:1px solid var(--linea);padding-bottom:6px}.barra-fichas+.ficha-bien{border-top:0}
+.fb-cab{display:flex;gap:14px;align-items:center;padding:18px 18px 8px}
+.fb-n{flex:none;width:40px;height:40px;border-radius:50%;background:var(--marca);color:#fff;display:grid;place-items:center;font:500 1rem var(--mono)}
+.fb-cab h3{margin:0;font-size:1.2rem}.fb-cab .acc{margin-left:auto;white-space:nowrap}
+.hechos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;padding:8px 18px 14px}
+.hechos>div{background:#f4f8f7;border:1px solid var(--linea);border-radius:8px;padding:9px 12px;min-width:0}
+.hechos span{display:block;font-size:.76rem;color:var(--suave);margin-bottom:2px}
+.hechos b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:500;font-size:.93rem;overflow-wrap:anywhere}
+.hechos>div:hover b{-webkit-line-clamp:unset}
+.sec-ficha{margin:0 18px;border-top:1px solid var(--linea)}.sec-ficha.anid{margin-left:62px}
+.sec-ficha summary{cursor:pointer;padding:10px 0;font-weight:500;display:flex;gap:12px;align-items:baseline;list-style:none}
+.sec-ficha summary::-webkit-details-marker{display:none}
+.sec-ficha summary::before{content:"+";flex:none;width:1em;color:var(--marca);font-family:var(--mono)}
+.sec-ficha[open]>summary::before{content:"−"}
+.sec-ficha .nro{flex:none;min-width:2.4em;font:.78rem var(--mono);color:var(--suave)}
+.sec-ficha>div{padding:0 0 12px 3.4em;max-width:80ch;line-height:1.6}
+.sec-ficha p{margin:0 0 8px}.sec-ficha ul{margin:0 0 8px;padding-left:20px}.sec-ficha li{margin-bottom:3px}
+.kv{max-width:620px}
+@media(max-width:760px){.fb-cab{flex-wrap:wrap}.fb-cab .acc{margin-left:0}.sec-ficha.anid{margin-left:18px}.sec-ficha>div{padding-left:0}}
 </style>
 </head>
 <body>
@@ -909,7 +933,7 @@ function extraerMateriales() {
       }
       if (bloque) {
         // Ficha técnica que el ERP imprime debajo de cada ítem (sin cabecera ni firmas de la hoja)
-        if (tras && !esRuido(l) && l.y0 / p.alto < 0.86 && !/^commodit|rechazo total|pueda afectar|^(preparad|revisad|aprobad)[oa] por/.test(n)) bloque.detalle.push(l.texto.trim());
+        if (tras && !esRuido(l) && l.y0 / p.alto < 0.86 && !/^commodit|rechazo total|pueda afectar|^(preparad|revisad|aprobad)[oa] por/.test(n)) bloque.detalle.push({ t: l.texto.trim(), x1: l.x1, ancho: p.ancho });
         return;
       }
       if (/^\s*(sub\s?total|total|monto total|son:)/.test(n) || (esTitulo(l.texto) && !/\d\s*$/.test(l.texto))) {
@@ -929,7 +953,7 @@ function extraerMateriales() {
       }
     });
   });
-  vistos.forEach(m => { if (m.detalle) m.cubso = (m.detalle.join(' ').match(/(?<!\d)(30\d{14})(?!\d)/) || [])[1] || ''; });
+  vistos.forEach(m => { if (m.detalle) m.cubso = (m.detalle.map(d => d.t).join(' ').match(/(?<!\d)(30\d{14})(?!\d)/) || [])[1] || ''; });
   materiales = [...vistos.values(), ...manuales];
 }
 
@@ -998,11 +1022,103 @@ function fila(c, editando = false) {
   return nodo;
 }
 
+const idFicha = m => 'ficha-' + m.item + '-' + m.codigo;
 function fichaItem(m) {
   if (!m.detalle || !m.detalle.length) return null;
-  return h('details', { className: 'ficha-item' },
-    h('summary', {}, m.cubso ? 'CUBSO ' + m.cubso : 'Ficha del ítem', ` (${m.detalle.length} líneas)`),
-    h('pre', {}, m.detalle.join('\n')));
+  return h('button', { className: 'enlace', onclick: () => document.getElementById(idFicha(m))?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+    m.cubso ? 'CUBSO ' + m.cubso + ': ver ficha completa' : 'Ver ficha completa');
+}
+
+// ---- Ficha de cada bien: el texto largo del requerimiento ordenado por apartados ----
+const SIGLAS = /\b(cubso|poi|aoi|ntp|igv|pac|uit|uits|osce|r-2)\b/gi;
+function parKV(t) {
+  const tk = t.replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ]{2,})$/, '$1 $2').split(/\s+/);
+  const may = w => /\p{L}/u.test(w) ? w === w.toUpperCase() : /\d/.test(w);
+  let i = tk.length;
+  while (i > 1 && may(tk[i - 1])) i--;
+  if (i === tk.length || i > 5) return null;
+  const k = tk.slice(0, i).join(' ');
+  return /[a-záéíóúñ]/.test(k) && /^[\p{Lu}¿]/u.test(k) ? [k, tk.slice(i).join(' ')] : null;
+}
+function cuerpoFicha(lineas, kv) {
+  const out = [];
+  let prev = null;
+  lineas.forEach(l => {
+    const t = l.t.replace(/^[•·]\s+/, '');
+    const u = out[out.length - 1];
+    if (/^[-–•]\s+/.test(t)) out.push({ tipo: 'li', t: t.replace(/^[-–•]\s+/, '') });
+    else if (kv && parKV(t)) { const [k, v] = parKV(t); out.push({ tipo: 'kv', k, v }); }
+    else if (kv && u && u.tipo === 'kv' && /^[\p{Lu}\d\s.,\/()-]+$/u.test(t)) u.v += ' ' + t;
+    else if (u && u.tipo === 'p' && prev && !/[.:;?]$/.test(prev.t) && prev.x1 / prev.ancho > 0.6) u.t += ' ' + t;
+    else out.push({ tipo: 'p', t });
+    prev = l;
+  });
+  return out;
+}
+function fichaSecciones(det) {
+  const grupos = [{ titulo: 'Descripción del bien', nro: '', sub: false, lineas: [] }];
+  det.forEach(l => {
+    const m = l.t.match(/^(\d{1,2}(?:\.\d{1,2})*\.?|[A-Z]\.(?:\d{1,2}\.?)?)\s*(?=\D)(\S.{2,80})$/);
+    if (m) {
+      const cuerpo = m[2].replace(/[\s:.]+$/, ''), letras = cuerpo.replace(/[^\p{L}]/gu, '');
+      const sub = /^\d{1,2}\.\d|^[A-Z]\.\d/.test(m[1]);
+      const mayus = letras.length >= 5 && letras === letras.toUpperCase();
+      const corto = sub && cuerpo.length <= 45 && !/[,;.]$/.test(l.t) && /^\p{Lu}/u.test(cuerpo);
+      if (mayus || corto) {
+        const titulo = mayus ? cuerpo.charAt(0) + cuerpo.slice(1).toLowerCase() : cuerpo;
+        grupos.push({ titulo: titulo.replace(SIGLAS, x => x.toUpperCase()), nro: m[1].replace(/\.$/, ''), sub, lineas: [] });
+        return;
+      }
+    }
+    grupos[grupos.length - 1].lineas.push(l);
+  });
+  return grupos.map(g => ({ ...g, cuerpo: cuerpoFicha(g.lineas, /especificaciones|caracteristicas/.test(norm(g.titulo))) })).filter(g => g.cuerpo.length);
+}
+function datosClave(secs) {
+  const d = secs.flatMap(s => s.cuerpo.filter(b => b.tipo === 'kv')).map(b => [b.k, b.v]);
+  const por = (re, etiqueta) => {
+    const s = secs.find(x => re.test(norm(x.titulo))), q = s && s.cuerpo.find(b => b.tipo === 'p');
+    if (q) d.push([etiqueta, q.t]);
+  };
+  por(/envase|embalaje/, 'Envase y embalaje'); por(/plazo de entrega/, 'Plazo de entrega'); por(/lugar de entrega/, 'Lugar de entrega');
+  por(/garantia comercial/, 'Garantía comercial'); por(/forma de pago/, 'Forma de pago'); por(/conformidad/, 'Conformidad');
+  return d;
+}
+function pintarCuerpo(cuerpo) {
+  const nodos = [];
+  let ul = null, dl = null;
+  cuerpo.forEach(b => {
+    if (b.tipo !== 'li') ul = null;
+    if (b.tipo !== 'kv') dl = null;
+    if (b.tipo === 'li') { if (!ul) nodos.push(ul = h('ul')); ul.append(h('li', {}, b.t)); }
+    else if (b.tipo === 'kv') { if (!dl) nodos.push(dl = h('dl', { className: 'kv' })); dl.append(h('div', { className: 'par' }, h('dt', {}, b.k), h('dd', {}, b.v))); }
+    else nodos.push(h('p', {}, b.t));
+  });
+  return nodos;
+}
+function fichasBienes() {
+  const con = materiales.filter(m => m.detalle && m.detalle.length);
+  if (!con.length) return null;
+  const sec = h('section', { className: 'bloque', id: 'fichas' });
+  const todo = () => [...sec.querySelectorAll('details.sec-ficha')];
+  sec.append(h('h2', {}, 'Fichas de los bienes'),
+    h('div', { className: 'barra-fichas' },
+      h('span', { className: 'suave' }, 'Todo lo que el requerimiento dice de cada bien: especificaciones, envase, plazo, lugar, garantía y condiciones.'),
+      h('button', { className: 'ficha', onclick: e => { const abrir = todo().some(d => !d.open); todo().forEach(d => { d.open = abrir; }); e.target.textContent = abrir ? 'Contraer todo' : 'Expandir todo'; } }, 'Expandir todo')));
+  con.forEach(m => {
+    const secs = fichaSecciones(m.detalle), claves = datosClave(secs);
+    const abierta = g => /especificaciones|caracteristicas|envase|embalaje|rotulado/.test(norm(g.titulo));
+    sec.append(h('article', { className: 'ficha-bien', id: idFicha(m) },
+      h('div', { className: 'fb-cab' },
+        h('span', { className: 'fb-n' }, m.item),
+        h('div', {}, h('h3', {}, m.descripcion),
+          h('div', { className: 'suave' }, ['Código ' + m.codigo, m.cubso ? 'CUBSO ' + m.cubso : '', `${m.cantidad} ${m.unidad}`.trim()].filter(Boolean).join(', '))),
+        m.pagina != null ? h('button', { className: 'ficha acc', onclick: () => irA(m.pagina, m.linea) }, 'Ver en el documento') : null),
+      claves.length ? h('div', { className: 'hechos' }, claves.map(([k, v]) => h('div', {}, h('span', {}, k), h('b', { title: v }, v)))) : null,
+      secs.map(g => h('details', { className: 'sec-ficha' + (g.sub ? ' anid' : ''), open: abierta(g) },
+        h('summary', {}, h('span', { className: 'nro' }, g.nro), g.titulo), h('div', {}, pintarCuerpo(g.cuerpo))))));
+  });
+  return sec;
 }
 
 function portada() {
@@ -1118,7 +1234,7 @@ function vResumen(v) {
       flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))) : null);
   SECCIONES.forEach(([titulo, ids], n) => {
     const filas = ids.map(id => fila(CAMPO[id]));
-    if (n === 0) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `1. ${titulo}`), tablaBienes(), filas));
+    if (n === 0) { informe.append(h('section', { className: 'bloque' }, h('h2', {}, `1. ${titulo}`), tablaBienes(), filas)); const fb = fichasBienes(); if (fb) informe.append(fb); }
     else if (n === 1) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `2. ${titulo}`), bloqueUbicacion(), filas));
     else if (n < SECCIONES.length - 1) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `${n + 1}. ${titulo}`), filas));
     else informe.append(h('details', { className: 'bloque' }, h('summary', {}, titulo), filas));
@@ -1282,6 +1398,9 @@ async function exportarExcel() {
     hoja('Bienes', [['N°','Código','CUBSO','Descripción del bien','Cantidad','Unidad','P. unitario','Total','Origen'],
       ...materiales.map(m => [m.item, m.codigo || '', m.cubso || '', m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 10, 20, 60, 12, 14, 14, 14, 28]);
     const cabFilas = [['Requerimiento', cab.nro], ['Empresa', cab.empresa], ['Área usuaria (centro de costo)', cab.centrodecosto], ['Unidad de negocio', cab.unnegocio], ['Almacén', cab.almacen], ['Da la conformidad', cab.areaConformidad], ['Preparó', cab.preparadapor], ['Revisó', cab.revisadapor], ['Aprobó', cab.aprobadapor], ['Prioridad', cab.prioridad], ['Estado', cab.estado], ['Fecha requerida', cab.fecharequerida], ['Total S/', cab.total], ['Comentarios', cab.comentarios]].filter(x => x[1] != null && x[1] !== '');
+    const fichas = materiales.flatMap(m => (m.detalle && m.detalle.length ? fichaSecciones(m.detalle) : []).flatMap(g =>
+      g.cuerpo.map(b => [m.item, m.descripcion, [g.nro, g.titulo].filter(Boolean).join(' '), b.tipo === 'kv' ? b.k + ': ' + b.v : b.t])));
+    if (fichas.length) hoja('Fichas', [['N°', 'Bien', 'Apartado', 'Contenido'], ...fichas], [6, 28, 36, 110]);
     if (cabFilas.length) hoja('Requerimiento', [['Dato', 'Valor'], ...cabFilas], [32, 80]);
     const filas = [['Sección','Dato','Valor','Origen','Revisado']];
     SECCIONES.forEach(([titulo, ids]) => {

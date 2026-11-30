@@ -29,23 +29,47 @@ progress{width:100%;height:14px}
 nav{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid var(--linea)}
 nav button{border:0;background:none;border-radius:6px 6px 0 0;padding:10px 16px}
 nav button.activo{background:var(--marca);color:#fff}
-.indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
-.ind{background:var(--caja);border:1px solid var(--linea);border-radius:10px;padding:12px 14px}
-.ind strong{display:block;font-size:1.3rem;margin-top:3px;overflow-wrap:anywhere}
-.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));gap:12px;align-items:start}
-.campo{margin:0}
-.campo h3{margin:0;font-size:1rem;flex:1;color:var(--marca)}
-.campo textarea{margin:10px 0 8px;min-height:62px}
-.campo.revisado{border-color:var(--ok);background:#f3faf6}
-.etq{font-size:.75rem;border-radius:20px;padding:2px 9px;border:1px solid currentColor}
+.informe{max-width:920px;margin:0 auto}
+.portada{background:var(--caja);border:1px solid var(--linea);border-left:6px solid var(--marca);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.portada h2{margin:0 0 4px;font-size:1.25rem;overflow-wrap:anywhere}
+.bloque{background:var(--caja);border:1px solid var(--linea);border-radius:10px;margin-bottom:14px;overflow:hidden}
+.bloque>h2,.bloque>summary{margin:0;padding:11px 18px;background:var(--marca);color:#fff;font-size:1rem;font-weight:600}
+.bloque>summary{cursor:pointer;background:var(--marca2);color:var(--marca)}
+.sub{padding:12px 18px 0;margin:0;font-size:.95rem;color:var(--marca)}
+.dato{display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:6px 16px;padding:13px 18px;border-top:1px solid var(--linea)}
+.bloque>.dato:first-of-type{border-top:0}
+.dato h3{margin:0;font-size:.9rem;color:var(--suave);font-weight:600}
+.valor{overflow-wrap:anywhere;line-height:1.5}
+.valor p{margin:0 0 6px}.valor p:last-child{margin:0}
+.valor ul{margin:0;padding-left:18px}.valor li{margin-bottom:4px}
+.valor.corto{max-height:9.2em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent)}
+.vacio{color:var(--suave);font-style:italic}
+.enlace{border:0;background:none;padding:0;color:var(--marca);text-decoration:underline;font-size:.85rem}
+.acciones{display:flex;gap:6px;align-items:flex-start}
+.acciones button{font-size:.8rem;padding:3px 9px}
+.acciones .hecho{background:var(--ok);border-color:var(--ok);color:#fff}
+.nota{display:block;font-size:.75rem;font-weight:400;margin-top:3px}
 .alta{color:var(--ok)}.media{color:var(--aviso)}.baja,.nada{color:var(--mal)}
 .ficha{font-size:.8rem;padding:3px 9px}
+.ubic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 18px 6px}
+.ubic label{display:block;font-size:.8rem;color:var(--suave);font-weight:600;margin-bottom:4px}
+.ubic select{width:100%;font-weight:600;font-size:1rem}
+.ubic-nota{padding:0 18px 12px;margin:0}
 .tabla{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.9rem}
-th,td{border-bottom:1px solid var(--linea);padding:5px;text-align:left}
-td input{width:100%;border-color:transparent;background:transparent;padding:5px}
-td input:focus{border-color:var(--marca);background:#fff}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th{background:var(--marca2);color:var(--marca);font-size:.8rem}
+th,td{border-bottom:1px solid var(--linea);padding:6px 8px;text-align:left;vertical-align:top}
+td input,td textarea{width:100%;border-color:transparent;background:transparent;padding:5px}
+td textarea{resize:none;overflow:hidden;display:block;font-weight:600}
+td input:focus,td textarea:focus{border-color:var(--marca);background:#fff}
 tr.revisar td{background:#fff4e0}
+.pie{padding:10px 18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+@media(max-width:700px){.dato{grid-template-columns:1fr}.ubic{grid-template-columns:1fr}
+.bienes,.bienes tbody{display:block;min-width:0!important}.bienes thead{display:none}
+.bienes tr{display:grid;grid-template-columns:1fr 1fr;padding:8px 10px;border-bottom:1px solid var(--linea)}
+.bienes td{display:block;border:0;padding:2px 4px;min-width:0}
+.bienes td::before{content:attr(data-nombre);display:block;font-size:.72rem;color:var(--suave)}
+.bienes td[data-col=descripcion]{grid-column:1/-1;order:-1}}
 .visor{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start}
 .hoja{position:relative;overflow:auto;max-height:75vh;padding:0;background:#777}
 .hoja canvas{display:block;width:100%;height:auto}
@@ -108,31 +132,40 @@ const LIB = {
 };
 
 /* =============== Reglas de extracción (editables en la pestaña "Entrenar") =============== */
-// Los primeros 8 son los "Datos importantes"
 const CAMPOS = [
-  ['objeto','Objeto de la contratación','linea',['denominacion de la contratacion','objeto de la convocatoria','objeto de la contratacion','objeto']],
+  ['objeto','Objeto','linea',['denominacion de la contratacion','objeto de la convocatoria','objeto de la contratacion','objeto']],
   ['caracteristicas','Características técnicas','bloque',['caracteristicas tecnicas','especificaciones tecnicas generales','especificaciones tecnicas','descripcion de los bienes']],
-  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto']],
-  ['requisitos','Requisitos del proveedor','bloque',['requisitos del proveedor','requisitos del postor','perfil del proveedor','requisitos de calificacion','documentos para la admision de la oferta','documentos de presentacion obligatoria','habilitacion']],
-  ['lugar','Lugar de entrega o ejecución (dirección)','lugar',['lugar y plazo','lugar de entrega','lugar de ejecucion','punto de entrega','lugar de la prestacion','direccion de entrega']],
-  ['plazo','Plazo de entrega o ejecución','plazo',['lugar y plazo','plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion']],
-  ['pago','Forma y condiciones de pago','plazo',['forma y condiciones de pago','forma de pago','condiciones de pago','plazo de pago','plazo para el pago']],
-  ['fichas','Fichas técnicas, de calidad y documentos a entregar','menciones',['ficha tecnica','fichas tecnicas','ficha de calidad','ficha de producto','ficha del producto','certificado de calidad','certificado de analisis','certificado de garantia','carta de garantia','protocolo de analisis','protocolo de pruebas','hoja de seguridad','hoja msds','msds','registro sanitario']],
-  ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
-  ['proceso','Procedimiento','linea',['nomenclatura','licitacion publica','adjudicacion simplificada','concurso publico','subasta inversa','comparacion de precios','contratacion directa']],
-  ['monto','Monto total / cuantía','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base']],
+  ['lugar','Dirección','lugar',['lugar y plazo','lugar de entrega','lugar de ejecucion','punto de entrega','lugar de la prestacion','direccion de entrega']],
+  ['plazo','Plazo de entrega','plazo',['lugar y plazo','plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion']],
+  ['tiempoexp','Tiempo mínimo de experiencia','tiempo',['experiencia']],
   ['experiencia','Experiencia del postor','bloque',['experiencia del postor en la especialidad','experiencia del postor','monto facturado acumulado','experiencia']],
   ['similares','Bienes similares','bloque',['se consideran bienes similares','bienes similares','similares a los siguientes']],
-  ['responsabilidad','Responsabilidad, vicios ocultos y reposición','bloque',['responsabilidad del proveedor','responsabilidad del contratista','vicios ocultos','reposicion']],
-  ['garantias','Otras garantías','bloque',['garantia de fiel cumplimiento','garantias','carta fianza','garantia'],'comercial'],
+  ['requisitos','Requisitos del proveedor','bloque',['requisitos del proveedor','requisitos del postor','perfil del proveedor','requisitos de calificacion','documentos para la admision de la oferta','documentos de presentacion obligatoria','habilitacion']],
+  ['pago','Forma de pago','plazo',['forma y condiciones de pago','forma de pago','condiciones de pago','plazo de pago','plazo para el pago']],
+  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto']],
+  ['responsabilidad','Vicios ocultos y reposición','bloque',['responsabilidad del proveedor','responsabilidad del contratista','vicios ocultos','reposicion']],
   ['penalidades','Penalidades','bloque',['penalidades por mora','penalidad por mora','otras penalidades','penalidades','penalidad']],
-  ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad'],'pago'],
+  ['fichas','Fichas técnicas y de calidad','menciones',['ficha tecnica','fichas tecnicas','ficha de calidad','ficha de producto','ficha del producto','certificado de calidad','certificado de analisis','certificado de garantia','carta de garantia','protocolo de analisis','protocolo de pruebas','hoja de seguridad','hoja msds','msds','registro sanitario']],
   ['muestras','Muestras','bloque',['presentacion de muestras','entrega de muestras','muestras','muestra']],
+  ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
+  ['proceso','Procedimiento','linea',['nomenclatura','licitacion publica','adjudicacion simplificada','concurso publico','subasta inversa','comparacion de precios','contratacion directa']],
+  ['monto','Monto total','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base']],
+  ['garantias','Otras garantías','bloque',['garantia de fiel cumplimiento','garantias','carta fianza','garantia'],'comercial'],
+  ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad'],'pago'],
   ['adelantos','Adelantos','bloque',['adelantos','adelanto directo','adelanto']],
   ['cronograma','Cronograma','bloque',['cronograma del procedimiento','calendario del procedimiento','cronograma']],
   ['otros','Otros términos','bloque',['prestaciones accesorias','acondicionamiento','reglamentos tecnicos','sistema de contratacion','modalidad de pago','vigencia del contrato','vigencia de la oferta']]
 ].map(([id,titulo,tipo,claves,excluye]) => ({id,titulo,tipo,claves,excluye}));
-const IMPORTANTES = 8;
+const CAMPO = Object.fromEntries(CAMPOS.map(c => [c.id, c]));
+// Orden en que se muestran en el resumen y en el Excel
+const SECCIONES = [
+  ['Bienes requeridos', ['caracteristicas']],
+  ['Lugar y plazo de entrega', ['lugar','plazo']],
+  ['Experiencia y requisitos', ['tiempoexp','experiencia','similares','requisitos']],
+  ['Pago y garantías', ['pago','garantiacom','responsabilidad','penalidades']],
+  ['Documentos a entregar', ['fichas','muestras']],
+  ['Datos generales y otros', ['objeto','entidad','proceso','monto','garantias','conformidad','adelantos','cronograma','otros']]
+];
 
 const CLAVE_REGLAS = 'lector-licitaciones-reglas-v2';
 const reglasBase = () => Object.fromEntries(CAMPOS.map(c => [c.id, [...c.claves]]));
@@ -149,9 +182,40 @@ function guardarReglas() {
   catch (e) { return false; }
 }
 
+/* =============== Departamentos, provincias y distritos (datos: peru-ubigeo, licencia MIT) =============== */
+const UBIGEO = Object.fromEntries(`Amazonas|Chachapoyas:Chachapoyas,Asunción,Balsas,Cheto,Chiliquin,Chuquibamba,Granada,Huancas,La Jalca,Leimebamba,Levanto,Magdalena,Mariscal Castilla,Molinopampa,Montevideo,Olleros,Quinjalca,San Francisco de Daguas,San Isidro de Maino,Soloco,Sonche;Bagua:Bagua,Aramango,Copallin,El Parco,Imaza,La Peca;Bongará:Jumbilla,Chisquilla,Churuja,Corosha,Cuispes,Florida,Jazan,Recta,San Carlos,Shipasbamba,Valera,Yambrasbamba;Condorcanqui:Nieva,El Cenepa,Río Santiago;Luya:Lamud,Camporredondo,Cocabamba,Colcamar,Conila,Inguilpata,Longuita,Lonya Chico,Luya,Luya Viejo,María,Ocalli,Ocumal,Pisuquia,Providencia,San Cristóbal,San Francisco de Yeso,San Jerónimo,San Juan de Lopecancha,Santa Catalina,Santo Tomas,Tingo,Trita;Rodríguez de Mendoza:San Nicolás,Chirimoto,Cochamal,Huambo,Limabamba,Longar,Mariscal Benavides,Milpuc,Omia,Santa Rosa,Totora,Vista Alegre;Utcubamba:Bagua Grande,Cajaruro,Cumba,El Milagro,Jamalca,Lonya Grande,Yamon
+Áncash|Huaraz:Huaraz,Cochabamba,Colcabamba,Huanchay,Independencia,Jangas,La Libertad,Olleros,Pampas Grande,Pariacoto,Pira,Tarica;Aija:Aija,Coris,Huacllan,La Merced,Succha;Antonio Raymondi:Llamellin,Aczo,Chaccho,Chingas,Mirgas,San Juan de Rontoy;Asunción:Chacas,Acochaca;Bolognesi:Chiquian,Abelardo Pardo Lezameta,Antonio Raymondi,Aquia,Cajacay,Canis,Colquioc,Huallanca,Huasta,Huayllacayan,La Primavera,Mangas,Pacllon,San Miguel de Corpanqui,Ticllos;Carhuaz:Carhuaz,Acopampa,Amashca,Anta,Ataquero,Marcara,Pariahuanca,San Miguel de Aco,Shilla,Tinco,Yungar;Carlos Fermín Fitzcarrald:San Luis,San Nicolás,Yauya;Casma:Casma,Buena Vista Alta,Comandante Noel,Yautan;Corongo:Corongo,Aco,Bambas,Cusca,La Pampa,Yanac,Yupan;Huari:Huari,Anra,Cajay,Chavin de Huantar,Huacachi,Huacchis,Huachis,Huantar,Masin,Paucas,Ponto,Rahuapampa,Rapayan,San Marcos,San Pedro de Chana,Uco;Huarmey:Huarmey,Cochapeti,Culebras,Huayan,Malvas;Huaylas:Caraz,Huallanca,Huata,Huaylas,Mato,Pamparomas,Pueblo Libre,Santa Cruz,Santo Toribio,Yuracmarca;Mariscal Luzuriaga:Piscobamba,Casca,Eleazar Guzmán Barron,Fidel Olivas Escudero,Llama,Llumpa,Lucma,Musga;Ocros:Ocros,Acas,Cajamarquilla,Carhuapampa,Cochas,Congas,Llipa,San Cristóbal de Rajan,San Pedro,Santiago de Chilcas;Pallasca:Cabana,Bolognesi,Conchucos,Huacaschuque,Huandoval,Lacabamba,Llapo,Pallasca,Pampas,Santa Rosa,Tauca;Pomabamba:Pomabamba,Huayllan,Parobamba,Quinuabamba;Recuay:Recuay,Catac,Cotaparaco,Huayllapampa,Llacllin,Marca,Pampas Chico,Pararin,Tapacocha,Ticapampa;Santa:Chimbote,Cáceres del Perú,Coishco,Macate,Moro,Nepeña,Samanco,Santa,Nuevo Chimbote;Sihuas:Sihuas,Acobamba,Alfonso Ugarte,Cashapampa,Chingalpo,Huayllabamba,Quiches,Ragash,San Juan,Sicsibamba;Yungay:Yungay,Cascapara,Mancos,Matacoto,Quillo,Ranrahirca,Shupluy,Yanama
+Apurímac|Abancay:Abancay,Chacoche,Circa,Curahuasi,Huanipaca,Lambrama,Pichirhua,San Pedro de Cachora,Tamburco;Andahuaylas:Andahuaylas,Andarapa,Chiara,Huancarama,Huancaray,Huayana,Kishuara,Pacobamba,Pacucha,Pampachiri,Pomacocha,San Antonio de Cachi,San Jerónimo,San Miguel de Chaccrampa,Santa María de Chicmo,Talavera,Tumay Huaraca,Turpo,Kaquiabamba,José María Arguedas;Antabamba:Antabamba,El Oro,Huaquirca,Juan Espinoza Medrano,Oropesa,Pachaconas,Sabaino;Aymaraes:Chalhuanca,Capaya,Caraybamba,Chapimarca,Colcabamba,Cotaruse,Ihuayllo,Justo Apu Sahuaraura,Lucre,Pocohuanca,San Juan de Chacña,Sañayca,Soraya,Tapairihua,Tintay,Toraya,Yanaca;Cotabambas:Tambobamba,Cotabambas,Coyllurqui,Haquira,Mara,Challhuahuacho;Chincheros:Chincheros,Anco_Huallo,Cocharcas,Huaccana,Ocobamba,Ongoy,Uranmarca,Ranracancha,Rocchacc,El Porvenir,Los Chankas,Ahuayro;Grau:Chuquibambilla,Curpahuasi,Gamarra,Huayllati,Mamara,Micaela Bastidas,Pataypampa,Progreso,San Antonio,Santa Rosa,Turpay,Vilcabamba,Virundo,Curasco
+Arequipa|Arequipa:Arequipa,Alto Selva Alegre,Cayma,Cerro Colorado,Characato,Chiguata,Jacobo Hunter,La Joya,Mariano Melgar,Miraflores,Mollebaya,Paucarpata,Pocsi,Polobaya,Quequeña,Sabandia,Sachaca,San Juan de Siguas,San Juan de Tarucani,Santa Isabel de Siguas,Santa Rita de Siguas,Socabaya,Tiabaya,Uchumayo,Vitor,Yanahuara,Yarabamba,Yura,José Luis Bustamante Y Rivero;Camaná:Camaná,José María Quimper,Mariano Nicolás Valcárcel,Mariscal Cáceres,Nicolás de Pierola,Ocoña,Quilca,Samuel Pastor;Caravelí:Caravelí,Acarí,Atico,Atiquipa,Bella Unión,Cahuacho,Chala,Chaparra,Huanuhuanu,Jaqui,Lomas,Quicacha,Yauca;Castilla:Aplao,Andagua,Ayo,Chachas,Chilcaymarca,Choco,Huancarqui,Machaguay,Orcopampa,Pampacolca,Tipan,Uñon,Uraca,Viraco;Caylloma:Chivay,Achoma,Cabanaconde,Callalli,Caylloma,Coporaque,Huambo,Huanca,Ichupampa,Lari,Lluta,Maca,Madrigal,San Antonio de Chuca,Sibayo,Tapay,Tisco,Tuti,Yanque,Majes;Condesuyos:Chuquibamba,Andaray,Cayarani,Chichas,Iray,Río Grande,Salamanca,Yanaquihua;Islay:Mollendo,Cocachacra,Dean Valdivia,Islay,Mejia,Punta de Bombón;La Unión:Cotahuasi,Alca,Charcana,Huaynacotas,Pampamarca,Puyca,Quechualla,Sayla,Tauria,Tomepampa,Toro
+Ayacucho|Huamanga:Ayacucho,Acocro,Acos Vinchos,Carmen Alto,Chiara,Ocros,Pacaycasa,Quinua,San José de Ticllas,San Juan Bautista,Santiago de Pischa,Socos,Tambillo,Vinchos,Jesús Nazareno,Andrés Avelino Cáceres Dorregaray;Cangallo:Cangallo,Chuschi,Los Morochucos,María Parado de Bellido,Paras,Totos;Huanca Sancos:Sancos,Carapo,Sacsamarca,Santiago de Lucanamarca;Huanta:Huanta,Ayahuanco,Huamanguilla,Iguain,Luricocha,Santillana,Sivia,Llochegua,Canayre,Uchuraccay,Pucacolpa,Chaca,Putis;La Mar:San Miguel,Anco,Ayna,Chilcas,Chungui,Luis Carranza,Santa Rosa,Tambo,Samugari,Anchihuay,Oronccoy,Unión Progreso,Rio Magdalena,Ninabamba,Patibamba;Lucanas:Puquio,Aucara,Cabana,Carmen Salcedo,Chaviña,Chipao,Huac-Huas,Laramate,Leoncio Prado,Llauta,Lucanas,Ocaña,Otoca,Saisa,San Cristóbal,San Juan,San Pedro,San Pedro de Palco,Sancos,Santa Ana de Huaycahuacho,Santa Lucia;Parinacochas:Coracora,Chumpi,Coronel Castañeda,Pacapausa,Pullo,Puyusca,San Francisco de Rivacayco,Upahuacho;Pàucar del Sara Sara:Pausa,Colta,Corculla,Lampa,Marcabamba,Oyolo,Pararca,San Javier de Alpabamba,San José de Ushua,Sara Sara;Sucre:Querobamba,Belén,Chalcos,Chilcayoc,Huacaña,Morcolla,Paico,San Pedro de Larcay,San Salvador de Quije,Santiago de Paucaray,Soras;Víctor Fajardo:Huancapi,Alcamenca,Apongo,Asquipata,Canaria,Cayara,Colca,Huamanquiquia,Huancaraylla,Hualla,Sarhua,Vilcanchos;Vilcas Huamán:Vilcas Huaman,Accomarca,Carhuanca,Concepción,Huambalpa,Independencia,Saurama,Vischongo
+Cajamarca|Cajamarca:Cajamarca,Asunción,Chetilla,Cospan,Encañada,Jesús,Llacanora,Los Baños del Inca,Magdalena,Matara,Namora,San Juan;Cajabamba:Cajabamba,Cachachi,Condebamba,Sitacocha;Celendín:Celendín,Chumuch,Cortegana,Huasmin,Jorge Chávez,José Gálvez,Miguel Iglesias,Oxamarca,Sorochuco,Sucre,Utco,La Libertad de Pallan;Chota:Chota,Anguia,Chadin,Chiguirip,Chimban,Choropampa,Cochabamba,Conchan,Huambos,Lajas,Llama,Miracosta,Paccha,Pion,Querocoto,San Juan de Licupis,Tacabamba,Tocmoche,Chalamarca;Contumazá:Contumaza,Chilete,Cupisnique,Guzmango,San Benito,Santa Cruz de Toledo,Tantarica,Yonan;Cutervo:Cutervo,Callayuc,Choros,Cujillo,La Ramada,Pimpingos,Querocotillo,San Andrés de Cutervo,San Juan de Cutervo,San Luis de Lucma,Santa Cruz,Santo Domingo de la Capilla,Santo Tomas,Socota,Toribio Casanova;Hualgayoc:Bambamarca,Chugur,Hualgayoc;Jaén:Jaén,Bellavista,Chontali,Colasay,Huabal,Las Pirias,Pomahuaca,Pucara,Sallique,San Felipe,San José del Alto,Santa Rosa;San Ignacio:San Ignacio,Chirinos,Huarango,La Coipa,Namballe,San José de Lourdes,Tabaconas;San Marcos:Pedro Gálvez,Chancay,Eduardo Villanueva,Gregorio Pita,Ichocan,José Manuel Quiroz,José Sabogal;San Miguel:San Miguel,Bolívar,Calquis,Catilluc,El Prado,La Florida,Llapa,Nanchoc,Niepos,San Gregorio,San Silvestre de Cochan,Tongod,Unión Agua Blanca;San Pablo:San Pablo,San Bernardino,San Luis,Tumbaden;Santa Cruz:Santa Cruz,Andabamba,Catache,Chancaybaños,La Esperanza,Ninabamba,Pulan,Saucepampa,Sexi,Uticyacu,Yauyucan
+Callao|Callao:Callao,Bellavista,Carmen de la Legua Reynoso,La Perla,La Punta,Ventanilla,Mi Perú
+Cusco|Cusco:Cusco,Ccorca,Poroy,San Jerónimo,San Sebastian,Santiago,Saylla,Wanchaq;Acomayo:Acomayo,Acopia,Acos,Mosoc Llacta,Pomacanchi,Rondocan,Sangarara;Anta:Anta,Ancahuasi,Cachimayo,Chinchaypujio,Huarocondo,Limatambo,Mollepata,Pucyura,Zurite;Calca:Calca,Coya,Lamay,Lares,Pisac,San Salvador,Taray,Yanatile;Canas:Yanaoca,Checca,Kunturkanki,Langui,Layo,Pampamarca,Quehue,Tupac Amaru;Canchis:Sicuani,Checacupe,Combapata,Marangani,Pitumarca,San Pablo,San Pedro,Tinta;Chumbivilcas:Santo Tomas,Capacmarca,Chamaca,Colquemarca,Livitaca,Llusco,Quiñota,Velille;Espinar:Espinar,Condoroma,Coporaque,Ocoruro,Pallpata,Pichigua,Suyckutambo,Alto Pichigua;La Convención:Santa Ana,Echarate,Huayopata,Maranura,Ocobamba,Quellouno,Kimbiri,Santa Teresa,Vilcabamba,Pichari,Inkawasi,Villa Virgen,Villa Kintiarina,Megantoni,Kumpirushiato,Cielo Punco,Manitea,Unión Ashaninka;Paruro:Paruro,Accha,Ccapi,Colcha,Huanoquite,Omacha,Paccaritambo,Pillpinto,Yaurisque;Paucartambo:Paucartambo,Caicay,Challabamba,Colquepata,Huancarani,Kosñipata;Quispicanchi:Urcos,Andahuaylillas,Camanti,Ccarhuayo,Ccatca,Cusipata,Huaro,Lucre,Marcapata,Ocongate,Oropesa,Quiquijana;Urubamba:Urubamba,Chinchero,Huayllabamba,Machupicchu,Maras,Ollantaytambo,Yucay
+Huancavelica|Huancavelica:Huancavelica,Acobambilla,Acoria,Conayca,Cuenca,Huachocolpa,Huayllahuara,Izcuchaca,Laria,Manta,Mariscal Cáceres,Moya,Nuevo Occoro,Palca,Pilchaca,Vilca,Yauli,Ascensión,Huando;Acobamba:Acobamba,Andabamba,Anta,Caja,Marcas,Paucara,Pomacocha,Rosario;Angaraes:Lircay,Anchonga,Callanmarca,Ccochaccasa,Chincho,Congalla,Huanca-Huanca,Huayllay Grande,Julcamarca,San Antonio de Antaparco,Santo Tomas de Pata,Secclla;Castrovirreyna:Castrovirreyna,Arma,Aurahua,Capillas,Chupamarca,Cocas,Huachos,Huamatambo,Mollepampa,San Juan,Santa Ana,Tantara,Ticrapo;Churcampa:Churcampa,Anco,Chinchihuasi,El Carmen,La Merced,Locroja,Paucarbamba,San Miguel de Mayocc,San Pedro de Coris,Pachamarca,Cosme;Huaytará:Huaytara,Ayavi,Córdova,Huayacundo Arma,Laramarca,Ocoyo,Pilpichaca,Querco,Quito-Arma,San Antonio de Cusicancha,San Francisco de Sangayaico,San Isidro,Santiago de Chocorvos,Santiago de Quirahuara,Santo Domingo de Capillas,Tambo;Tayacaja:Pampas,Acostambo,Acraquia,Ahuaycha,Colcabamba,Daniel Hernández,Huachocolpa,Huaribamba,Ñahuimpuquio,Pazos,Quishuar,Salcabamba,Salcahuasi,San Marcos de Rocchac,Surcubamba,Tintay Puncu,Quichuas,Andaymarca,Roble,Pichos,Santiago de Tucuma,Lambras,Cochabamba
+Huánuco|Huánuco:Huanuco,Amarilis,Chinchao,Churubamba,Margos,Quisqui (Kichki),San Francisco de Cayran,San Pedro de Chaulan,Santa María del Valle,Yarumayo,Pillco Marca,Yacus,San Pablo de Pillao;Ambo:Ambo,Cayna,Colpas,Conchamarca,Huacar,San Francisco,San Rafael,Tomay Kichwa;Dos de Mayo:La Unión,Chuquis,Marías,Pachas,Quivilla,Ripan,Shunqui,Sillapata,Yanas;Huacaybamba:Huacaybamba,Canchabamba,Cochabamba,Pinra;Huamalíes:Llata,Arancay,Chavín de Pariarca,Jacas Grande,Jircan,Miraflores,Monzón,Punchao,Puños,Singa,Tantamayo;Leoncio Prado:Rupa-Rupa,Daniel Alomía Robles,Hermílio Valdizan,José Crespo y Castillo,Luyando,Mariano Damaso Beraun,Pucayacu,Castillo Grande,Pueblo Nuevo,Santo Domingo de Anda;Marañón:Huacrachuco,Cholon,San Buenaventura,La Morada,Santa Rosa de Alto Yanajanca;Pachitea:Panao,Chaglla,Molino,Umari;Puerto Inca:Puerto Inca,Codo del Pozuzo,Honoria,Tournavista,Yuyapichis;Lauricocha:Jesús,Baños,Jivia,Queropalca,Rondos,San Francisco de Asís,San Miguel de Cauri;Yarowilca:Chavinillo,Cahuac,Chacabamba,Aparicio Pomares,Jacas Chico,Obas,Pampamarca,Choras
+Ica|Ica:Ica,La Tinguiña,Los Aquijes,Ocucaje,Pachacutec,Parcona,Pueblo Nuevo,Salas,San José de Los Molinos,San Juan Bautista,Santiago,Subtanjalla,Tate,Yauca del Rosario;Chincha:Chincha Alta,Alto Laran,Chavin,Chincha Baja,El Carmen,Grocio Prado,Pueblo Nuevo,San Juan de Yanac,San Pedro de Huacarpana,Sunampe,Tambo de Mora;Nasca:Nasca,Changuillo,El Ingenio,Marcona,Vista Alegre;Palpa:Palpa,Llipata,Río Grande,Santa Cruz,Tibillo;Pisco:Pisco,Huancano,Humay,Independencia,Paracas,San Andrés,San Clemente,Tupac Amaru Inca
+Junín|Huancayo:Huancayo,Carhuacallanga,Chacapampa,Chicche,Chilca,Chongos Alto,Chupuro,Colca,Cullhuas,El Tambo,Huacrapuquio,Hualhuas,Huancan,Huasicancha,Huayucachi,Ingenio,Pariahuanca,Pilcomayo,Pucara,Quichuay,Quilcas,San Agustín,San Jerónimo de Tunan,Saño,Sapallanga,Sicaya,Santo Domingo de Acobamba,Viques;Concepción:Concepción,Aco,Andamarca,Chambara,Cochas,Comas,Heroínas Toledo,Manzanares,Mariscal Castilla,Matahuasi,Mito,Nueve de Julio,Orcotuna,San José de Quero,Santa Rosa de Ocopa;Chanchamayo:Chanchamayo,Perene,Pichanaqui,San Luis de Shuaro,San Ramón,Vitoc,Sangani;Jauja:Jauja,Acolla,Apata,Ataura,Canchayllo,Curicaca,El Mantaro,Huamali,Huaripampa,Huertas,Janjaillo,Julcán,Leonor Ordóñez,Llocllapampa,Marco,Masma,Masma Chicche,Molinos,Monobamba,Muqui,Muquiyauyo,Paca,Paccha,Pancan,Parco,Pomacancha,Ricran,San Lorenzo,San Pedro de Chunan,Sausa,Sincos,Tunan Marca,Yauli,Yauyos;Junín:Junin,Carhuamayo,Ondores,Ulcumayo;Satipo:Satipo,Coviriali,Llaylla,Mazamari,Pampa Hermosa,Pangoa,Río Negro,Río Tambo,Vizcatán del Ene;Tarma:Tarma,Acobamba,Huaricolca,Huasahuasi,La Unión,Palca,Palcamayo,San Pedro de Cajas,Tapo;Yauli:La Oroya,Chacapalpa,Huay-Huay,Marcapomacocha,Morococha,Paccha,Santa Bárbara de Carhuacayan,Santa Rosa de Sacco,Suitucancha,Yauli;Chupaca:Chupaca,Ahuac,Chongos Bajo,Huachac,Huamancaca Chico,San Juan de Iscos,San Juan de Jarpa,Tres de Diciembre,Yanacancha
+La Libertad|Trujillo:Trujillo,El Porvenir,Florencia de Mora,Huanchaco,La Esperanza,Laredo,Moche,Poroto,Salaverry,Simbal,Victor Larco Herrera,Alto Trujillo;Ascope:Ascope,Chicama,Chocope,Magdalena de Cao,Paijan,Rázuri,Santiago de Cao,Casa Grande;Bolívar:Bolívar,Bambamarca,Condormarca,Longotea,Uchumarca,Ucuncha;Chepén:Chepen,Pacanga,Pueblo Nuevo;Julcán:Julcan,Calamarca,Carabamba,Huaso;Otuzco:Otuzco,Agallpampa,Charat,Huaranchal,La Cuesta,Mache,Paranday,Salpo,Sinsicap,Usquil;Pacasmayo:San Pedro de Lloc,Guadalupe,Jequetepeque,Pacasmayo,San José;Pataz:Tayabamba,Buldibuyo,Chillia,Huancaspata,Huaylillas,Huayo,Ongon,Parcoy,Pataz,Pias,Santiago de Challas,Taurija,Urpay;Sánchez Carrión:Huamachuco,Chugay,Cochorco,Curgos,Marcabal,Sanagoran,Sarin,Sartimbamba;Santiago de Chuco:Santiago de Chuco,Angasmarca,Cachicadan,Mollebamba,Mollepata,Quiruvilca,Santa Cruz de Chuca,Sitabamba;Gran Chimú:Cascas,Lucma,Marmot,Sayapullo;Virú:Viru,Chao,Guadalupito
+Lambayeque|Chiclayo:Chiclayo,Chongoyape,Eten,Eten Puerto,José Leonardo Ortiz,La Victoria,Lagunas,Monsefu,Nueva Arica,Oyotun,Picsi,Pimentel,Reque,Santa Rosa,Saña,Cayalti,Patapo,Pomalca,Pucala,Tuman;Ferreñafe:Ferreñafe,Cañaris,Incahuasi,Manuel Antonio Mesones Muro,Pitipo,Pueblo Nuevo;Lambayeque:Lambayeque,Chochope,Illimo,Jayanca,Mochumi,Morrope,Motupe,Olmos,Pacora,Salas,San José,Tucume
+Lima|Lima:Lima,Ancón,Ate,Barranco,Breña,Carabayllo,Chaclacayo,Chorrillos,Cieneguilla,Comas,El Agustino,Independencia,Jesús María,La Molina,La Victoria,Lince,Los Olivos,Lurigancho,Lurin,Magdalena del Mar,Pueblo Libre,Miraflores,Pachacamac,Pucusana,Puente Piedra,Punta Hermosa,Punta Negra,Rímac,San Bartolo,San Borja,San Isidro,San Juan de Lurigancho,San Juan de Miraflores,San Luis,San Martín de Porres,San Miguel,Santa Anita,Santa María del Mar,Santa Rosa,Santiago de Surco,Surquillo,Villa El Salvador,Villa María del Triunfo;Barranca:Barranca,Paramonga,Pativilca,Supe,Supe Puerto;Cajatambo:Cajatambo,Copa,Gorgor,Huancapon,Manas;Canta:Canta,Arahuay,Huamantanga,Huaros,Lachaqui,San Buenaventura,Santa Rosa de Quives;Cañete:San Vicente de Cañete,Asia,Calango,Cerro Azul,Chilca,Coayllo,Imperial,Lunahuana,Mala,Nuevo Imperial,Pacaran,Quilmana,San Antonio,San Luis,Santa Cruz de Flores,Zúñiga;Huaral:Huaral,Atavillos Alto,Atavillos Bajo,Aucallama,Chancay,Ihuari,Lampian,Pacaraos,San Miguel de Acos,Santa Cruz de Andamarca,Sumbilca,Veintisiete de Noviembre;Huarochirí:Matucana,Antioquia,Callahuanca,Carampoma,Chicla,Cuenca,Huachupampa,Huanza,Huarochiri,Lahuaytambo,Langa,Laraos,Mariatana,Ricardo Palma,San Andrés de Tupicocha,San Antonio,San Bartolomé,San Damian,San Juan de Iris,San Juan de Tantaranche,San Lorenzo de Quinti,San Mateo,San Mateo de Otao,San Pedro de Casta,San Pedro de Huancayre,Sangallaya,Santa Cruz de Cocachacra,Santa Eulalia,Santiago de Anchucaya,Santiago de Tuna,Santo Domingo de Los Olleros,Surco;Huaura:Huacho,Ambar,Caleta de Carquin,Checras,Hualmay,Huaura,Leoncio Prado,Paccho,Santa Leonor,Santa María,Sayan,Vegueta;Oyón:Oyon,Andajes,Caujul,Cochamarca,Navan,Pachangara;Yauyos:Yauyos,Alis,Allauca,Ayaviri,Azángaro,Cacra,Carania,Catahuasi,Chocos,Cochas,Colonia,Hongos,Huampara,Huancaya,Huangascar,Huantan,Huañec,Laraos,Lincha,Madean,Miraflores,Omas,Putinza,Quinches,Quinocay,San Joaquín,San Pedro de Pilas,Tanta,Tauripampa,Tomas,Tupe,Viñac,Vitis
+Loreto|Maynas:Iquitos,Alto Nanay,Fernando Lores,Indiana,Las Amazonas,Mazan,Napo,Punchana,Torres Causana,Belén,San Juan Bautista;Alto Amazonas:Yurimaguas,Balsapuerto,Jeberos,Lagunas,Santa Cruz,Teniente Cesar López Rojas;Loreto:Nauta,Parinari,Tigre,Trompeteros,Urarinas;Mariscal Ramón Castilla:Ramón Castilla,Pebas,Yavari,San Pablo,Santa Rosa de Loreto;Requena:Requena,Alto Tapiche,Capelo,Emilio San Martín,Maquia,Puinahua,Saquena,Soplin,Tapiche,Jenaro Herrera,Yaquerana;Ucayali:Contamana,Inahuaya,Padre Márquez,Pampa Hermosa,Sarayacu,Vargas Guerra;Datem del Marañón:Barranca,Cahuapanas,Manseriche,Morona,Pastaza,Andoas;Putumayo:Putumayo,Rosa Panduro,Teniente Manuel Clavero,Yaguas
+Madre de Dios|Tambopata:Tambopata,Inambari,Las Piedras,Laberinto;Manu:Manu,Fitzcarrald,Madre de Dios,Huepetuhe;Tahuamanu:Iñapari,Iberia,Tahuamanu
+Moquegua|Mariscal Nieto:Moquegua,Carumas,Cuchumbaya,Samegua,San Cristóbal,Torata,San Antonio;General Sánchez Cerro:Omate,Chojata,Coalaque,Ichuña,La Capilla,Lloque,Matalaque,Puquina,Quinistaquillas,Ubinas,Yunga;Ilo:Ilo,El Algarrobal,Pacocha
+Pasco|Pasco:Chaupimarca,Huachon,Huariaca,Huayllay,Ninacaca,Pallanchacra,Paucartambo,San Francisco de Asís de Yarusyacan,Simon Bolívar,Ticlacayan,Tinyahuarco,Vicco,Yanacancha;Daniel Alcides Carrión:Yanahuanca,Chacayan,Goyllarisquizga,Paucar,San Pedro de Pillao,Santa Ana de Tusi,Tapuc,Vilcabamba;Oxapampa:Oxapampa,Chontabamba,Huancabamba,Palcazu,Pozuzo,Puerto Bermúdez,Villa Rica,Constitución
+Piura|Piura:Piura,Castilla,Catacaos,Cura Mori,El Tallan,La Arena,La Unión,Las Lomas,Tambo Grande,Veintiseis de Octubre;Ayabaca:Ayabaca,Frias,Jilili,Lagunas,Montero,Pacaipampa,Paimas,Sapillica,Sicchez,Suyo;Huancabamba:Huancabamba,Canchaque,El Carmen de la Frontera,Huarmaca,Lalaquiz,San Miguel de El Faique,Sondor,Sondorillo;Morropón:Chulucanas,Buenos Aires,Chalaco,La Matanza,Morropon,Salitral,San Juan de Bigote,Santa Catalina de Mossa,Santo Domingo,Yamango;Paita:Paita,Amotape,Arenal,Colan,La Huaca,Tamarindo,Vichayal;Sullana:Sullana,Bellavista,Ignacio Escudero,Lancones,Marcavelica,Miguel Checa,Querecotillo,Salitral;Talara:Pariñas,El Alto,La Brea,Lobitos,Los Organos,Mancora;Sechura:Sechura,Bellavista de la Unión,Bernal,Cristo Nos Valga,Vice,Rinconada Llicuar
+Puno|Puno:Puno,Acora,Amantani,Atuncolla,Capachica,Chucuito,Coata,Huata,Mañazo,Paucarcolla,Pichacani,Plateria,San Antonio,Tiquillaca,Vilque;Azángaro:Azángaro,Achaya,Arapa,Asillo,Caminaca,Chupa,José Domingo Choquehuanca,Muñani,Potoni,Saman,San Anton,San José,San Juan de Salinas,Santiago de Pupuja,Tirapata;Carabaya:Macusani,Ajoyani,Ayapata,Coasa,Corani,Crucero,Ituata,Ollachea,San Gaban,Usicayos;Chucuito:Juli,Desaguadero,Huacullani,Kelluyo,Pisacoma,Pomata,Zepita;El Collao:Ilave,Capazo,Pilcuyo,Santa Rosa,Conduriri;Huancané:Huancane,Cojata,Huatasani,Inchupalla,Pusi,Rosaspata,Taraco,Vilque Chico;Lampa:Lampa,Cabanilla,Calapuja,Nicasio,Ocuviri,Palca,Paratia,Pucara,Santa Lucia,Vilavila;Melgar:Ayaviri,Antauta,Cupi,Llalli,Macari,Nuñoa,Orurillo,Santa Rosa,Umachiri;Moho:Moho,Conima,Huayrapata,Tilali;San Antonio de Putina:Putina,Ananea,Pedro Vilca Apaza,Quilcapuncu,Sina;San Román:Juliaca,Cabana,Cabanillas,Caracoto,San Miguel;Sandia:Sandia,Cuyocuyo,Limbani,Patambuco,Phara,Quiaca,San Juan del Oro,Yanahuaya,Alto Inambari,San Pedro de Putina Punco;Yunguyo:Yunguyo,Anapia,Copani,Cuturapi,Ollaraya,Tinicachi,Unicachi
+San Martín|Moyobamba:Moyobamba,Calzada,Habana,Jepelacio,Soritor,Yantalo;Bellavista:Bellavista,Alto Biavo,Bajo Biavo,Huallaga,San Pablo,San Rafael;El Dorado:San José de Sisa,Agua Blanca,San Martín,Santa Rosa,Shatoja;Huallaga:Saposoa,Alto Saposoa,El Eslabón,Piscoyacu,Sacanche,Tingo de Saposoa;Lamas:Lamas,Alonso de Alvarado,Barranquita,Caynarachi,Cuñumbuqui,Pinto Recodo,Rumisapa,San Roque de Cumbaza,Shanao,Tabalosos,Zapatero;Mariscal Cáceres:Juanjuí,Campanilla,Huicungo,Pachiza,Pajarillo;Picota:Picota,Buenos Aires,Caspisapa,Pilluana,Pucacaca,San Cristóbal,San Hilarión,Shamboyacu,Tingo de Ponasa,Tres Unidos;Rioja:Rioja,Awajun,Elías Soplin Vargas,Nueva Cajamarca,Pardo Miguel,Posic,San Fernando,Yorongos,Yuracyacu;San Martín:Tarapoto,Alberto Leveau,Cacatachi,Chazuta,Chipurana,El Porvenir,Huimbayoc,Juan Guerra,La Banda de Shilcayo,Morales,Papaplaya,San Antonio,Sauce,Shapaja;Tocache:Tocache,Nuevo Progreso,Polvora,Shunte,Uchiza,Santa Lucia
+Tacna|Tacna:Tacna,Alto de la Alianza,Calana,Ciudad Nueva,Inclan,Pachia,Palca,Pocollay,Sama,Coronel Gregorio Albarracín Lanchipa,La Yarada los Palos;Candarave:Candarave,Cairani,Camilaca,Curibaya,Huanuara,Quilahuani;Jorge Basadre:Locumba,Ilabaya,Ite;Tarata:Tarata,Héroes Albarracín,Estique,Estique-Pampa,Sitajara,Susapaya,Tarucachi,Ticaco
+Tumbes|Tumbes:Tumbes,Corrales,La Cruz,Pampas de Hospital,San Jacinto,San Juan de la Virgen;Contralmirante Villar:Zorritos,Casitas,Canoas de Punta Sal;Zarumilla:Zarumilla,Aguas Verdes,Matapalo,Papayal
+Ucayali|Coronel Portillo:Calleria,Campoverde,Iparia,Masisea,Yarinacocha,Nueva Requena,Manantay;Atalaya:Raymondi,Sepahua,Tahuania,Yurua;Padre Abad:Padre Abad,Irazola,Curimana,Neshuya,Alexander Von Humboldt,Huipoca,Boqueron;Purús:Purus`.split('\n').map(linea => {
+  const [dep, resto] = linea.split('|');
+  return [dep, Object.fromEntries(resto.split(';').map(x => { const [prov, d] = x.split(':'); return [prov, d.split(',')]; }))];
+}));
+const CLAVE_LUGARES = 'lector-licitaciones-lugares-v1';
+
 /* =============== Estado =============== */
 let reglas = cargarReglas();
-let archivos = [], paginas = [], campos = {}, materiales = [];
+let archivos = [], paginas = [], campos = {}, materiales = [], ubic = {};
 let pestana = 'resumen', actual = 0, seleccion = new Set(), consulta = '';
 let cancelado = false, pdfjs = null, ocrWorker = null, dibujo = 0, avanceBase = 0;
 
@@ -348,7 +412,7 @@ async function ocr(p) {
 
 async function leerDocumentos() {
   cancelado = false;
-  paginas = []; campos = {}; materiales = [];
+  paginas = []; campos = {}; materiales = []; ubic = {};
   $('btnLeer').disabled = true; $('btnCancelar').hidden = false; $('avance').hidden = false;
   $('estado').className = '';
   const forzar = $('forzar').checked;
@@ -394,7 +458,7 @@ async function leerDocumentos() {
       paginas.push(p);
     }
     $('estado').textContent = '';
-    extraer(); extraerMateriales();
+    extraerMateriales(); extraer();
     actual = 0; pestana = 'resumen'; seleccion.clear();
     $('inicio').hidden = true; $('panel').hidden = false;
     $('btnExcel').hidden = $('btnNuevo').hidden = false;
@@ -434,13 +498,18 @@ function tituloSeccion(texto) {
 
 const esRuido = l => l.texto.replace(/[^\p{L}\d]/gu, '').length < 3 || (l.conf < 55 && !/\d/.test(l.texto));
 
-// Une los renglones cortados de un mismo párrafo
+const sinVineta = t => t.replace(/^(?:[e•·«»*+\-–])\s+(?=\p{Lu})/u, '');
+// Une solo los renglones que llegan al margen derecho: así las listas no se mezclan
 function parrafos(lineas) {
-  return lineas.reduce((r, t) => {
-    if (r.length && !/[.:;]$/.test(r[r.length - 1]) && /^[a-záéíóúñ(]/.test(t)) r[r.length - 1] += ' ' + t;
+  const r = [];
+  let previa = null;
+  lineas.forEach(l => {
+    const t = sinVineta(l.texto.trim());
+    if (previa && !/[.:;]$/.test(r[r.length - 1]) && previa.x1 / previa.ancho > 0.72 && !/^\p{Lu}[^:]{2,50}:/u.test(t)) r[r.length - 1] += ' ' + t;
     else r.push(t);
-    return r;
-  }, []).join('\n');
+    previa = l;
+  });
+  return r.join('\n');
 }
 
 function secciones() {
@@ -451,7 +520,7 @@ function secciones() {
     p.lineas.forEach((l, il) => {
       const titulo = tituloSeccion(l.texto);
       if (titulo) lista.push(abierta = { titulo, nombre: titulo && l.texto.trim().replace(/^[^\p{L}]*([IVXKLl1|]{1,6}\b[.):\-–—\s]*)?/u, '').replace(/[\s:.]+$/, ''), archivo: p.archivo, pagina: ip, linea: il, cuerpo: [] });
-      else if (abierta && !esRuido(l) && abierta.cuerpo.length < 90) abierta.cuerpo.push(l.texto.trim());
+      else if (abierta && !esRuido(l) && abierta.cuerpo.length < 90) abierta.cuerpo.push({ texto: l.texto.trim(), x1: l.x1, ancho: p.ancho });
     });
   });
   return lista;
@@ -480,22 +549,106 @@ function menciones(claves) {
   return [{ valor: halladas.map(m => `• (${nombrePagina(paginas[m.pagina])}) ${m.texto}`).join('\n'), puntos: 12, pagina: halladas[0].pagina, linea: halladas[0].linea }];
 }
 
+const NUMEROS = 'un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez';
+// Busca frases como "experiencia mínima de dos (02) años"
+function tiempoMinimo(claves) {
+  const lista = [], re = new RegExp(`\\b(\\d{1,2}|${NUMEROS})\\s*(\\(\\s*\\d{1,2}\\s*\\))?\\s*(anos?|meses)\\b`, 'g');
+  let seccion = '';
+  paginas.forEach((p, ip) => {
+    const frases = [];
+    let abierta = null;
+    p.lineas.forEach((l, il) => {
+      const titulo = tituloSeccion(l.texto);
+      if (titulo) { seccion = titulo; abierta = null; return; }
+      l.texto.split(/(?<=[.;])\s+/).forEach((t, i, partes) => {
+        if (!abierta) frases.push(abierta = { texto: t, linea: il, seccion });
+        else abierta.texto += ' ' + t;
+        if (/[.;]$/.test(t) || i < partes.length - 1) abierta = null;
+      });
+    });
+    frases.forEach(f => {
+      const n = norm(f.texto);
+      const delTema = claves.some(k => n.includes(k)) || /experiencia|perfil/.test(f.seccion);
+      if (!delTema || /garantia|vicios ocultos|vida util|vigencia del/.test(n)) return;
+      for (const m of n.matchAll(re)) {
+        // "los ocho años anteriores" es el periodo que se revisa, no un mínimo
+        if (/^\s*(anteriores|previos|ultimos)/.test(n.slice(m.index + m[0].length)) || /ultimos\s*$/.test(n.slice(0, m.index))) continue;
+        if (!/minim|no menor|al menos|de experiencia|experiencia (de|no)/.test(n)) continue;
+        const cifra = f.texto.normalize('NFC').slice(m.index, m.index + m[0].length);
+        lista.push({ valor: `${cifra}\n${f.texto}`, puntos: /minim|no menor|al menos/.test(n) ? 20 : 12, pagina: ip, linea: f.linea });
+        break;
+      }
+    });
+  });
+  return lista.sort((a, b) => b.puntos - a.puntos).slice(0, 6);
+}
+
+// Solo usa lo que dice el texto; la lista oficial completa la provincia y el departamento de un distrito sin nombre repetido
+function detectarUbicacion() {
+  const direccion = campos.lugar?.valor || '';
+  const guardado = lugaresGuardados()[claveLugar()];
+  if (guardado && UBIGEO[guardado.dep]) return { ...guardado, origen: 'Ubicación que elegiste antes para esta dirección o entidad.' };
+  const deps = Object.keys(UBIGEO);
+  const provs = deps.flatMap(dep => Object.keys(UBIGEO[dep]).map(prov => ({ dep, prov })));
+  const dists = provs.flatMap(x => UBIGEO[x.dep][x.prov].map(dist => ({ ...x, dist })));
+  const texto = norm(direccion + '\n' + paginas.flatMap(p => p.lineas.map(l => l.texto)).join(' '));
+  // Partes de la dirección que son exactamente un nombre (así "Av. Arequipa" no cuenta)
+  const partes = norm(direccion).split(/[,;()\/\n]|\s[-–]\s/).map(x => x.trim().replace(/\.$/, ''));
+  const buscar = (lista, campo, antes) => {
+    const nombres = [...new Set(lista.map(x => norm(x[campo])))].sort((a, b) => b.length - a.length);
+    for (const re of antes) {
+      for (const m of texto.matchAll(re)) {
+        const sigue = texto.slice(m.index + m[0].length);
+        const n = nombres.find(x => sigue.startsWith(x) && !/[a-z0-9]/.test(sigue[x.length] || ''));
+        if (n) return n;
+      }
+    }
+    return nombres.find(n => partes.includes(n)) || '';
+  };
+  const nDist = buscar(dists, 'dist', [/distrito\s*(de\s+|:\s*)/g, /municipalidad distrital de\s+/g]);
+  const nProv = buscar(provs, 'prov', [/provincia\s*(de\s+|:\s*)/g, /municipalidad provincial de\s+/g]);
+  const nDep = buscar(deps.map(dep => ({ dep })), 'dep', [/departamento\s*(de\s+|:\s*)/g, /gobierno regional (de\s+|del\s+)?/g, /region\s*(de\s+|:\s*)/g]);
+  if (!nDist && !nProv && !nDep) return { dep: '', prov: '', dist: '', origen: '' };
+
+  const encaja = x => (!nDep || norm(x.dep) === nDep) && (!nProv || norm(x.prov) === nProv);
+  const deDist = nDist ? dists.filter(x => norm(x.dist) === nDist && encaja(x)) : [];
+  if (deDist.length === 1) return { ...deDist[0], origen: 'Detectado en el texto y completado con la lista oficial. Confírmalo.' };
+  const deProv = nProv ? provs.filter(x => norm(x.prov) === nProv && encaja(x)) : [];
+  if (deProv.length === 1) return { ...deProv[0], dist: '', origen: 'Detectado en el texto. Falta elegir el distrito.' };
+  const dep = deps.find(d => norm(d) === nDep) || '';
+  return { dep, prov: '', dist: '', origen: dep ? 'El texto solo permite saber el departamento. Elige provincia y distrito.' : 'Hay varios lugares con ese nombre. Elígelo en las listas.' };
+}
+const claveLugar = () => norm((campos.lugar?.valor || campos.entidad?.valor || '').split(/[,\n]/)[0].trim());
+function lugaresGuardados() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_LUGARES) || '{}'); } catch (e) { return {}; }
+}
+function recordarLugar() {
+  if (!claveLugar() || !ubic.dist) return;
+  try { localStorage.setItem(CLAVE_LUGARES, JSON.stringify({ ...lugaresGuardados(), [claveLugar()]: { dep: ubic.dep, prov: ubic.prov, dist: ubic.dist } })); }
+  catch (e) { /* sin almacenamiento */ }
+}
+
 function candidatos(campo) {
   const lista = [];
   const claves = reglas[campo.id].map(k => norm(k.trim())).filter(Boolean);
   if (campo.tipo === 'menciones') return menciones(claves);
+  if (campo.tipo === 'tiempo') return tiempoMinimo(claves);
   if (campo.tipo !== 'linea' && campo.tipo !== 'monto') secciones().forEach(s => {
     const orden = claves.findIndex(k => s.titulo.includes(k));
     if (orden < 0 || !s.cuerpo.length || (campo.excluye && s.titulo.includes(campo.excluye))) return;
     let cuerpo = s.cuerpo;
     // En "Lugar y plazo" se toma solo la parte que corresponde
     const sub = campo.id === 'lugar' ? /^(lugar|direcci[oó]n)[^:]{0,30}:\s*/i : campo.id === 'plazo' ? /^plazo[^:]{0,40}:\s*/i : null;
-    const i = sub ? cuerpo.findIndex(t => sub.test(t)) : -1;
+    const i = sub ? cuerpo.findIndex(l => sub.test(l.texto)) : -1;
     if (i >= 0) {
-      const fin = cuerpo.findIndex((t, j) => j > i && /^[\p{L} ]{3,30}:/u.test(t));
+      const fin = cuerpo.findIndex((l, j) => j > i && /^[\p{L} ]{3,30}:/u.test(l.texto));
       cuerpo = cuerpo.slice(i, fin < 0 ? undefined : fin);
-      cuerpo = [cuerpo[0].replace(sub, ''), ...cuerpo.slice(1)];
+      cuerpo = [{ ...cuerpo[0], texto: cuerpo[0].texto.replace(sub, '') }, ...cuerpo.slice(1)];
     }
+    // La tabla de bienes ya se muestra aparte
+    if (campo.id === 'caracteristicas') cuerpo = cuerpo.filter(l => !leerFila(l.texto, true) &&
+      !/descripcion de los bienes|descripcion.*cantidad|cantidad.*descripcion/.test(norm(l.texto)));
+    if (!cuerpo.length) return;
     const valor = campo.id === 'otros' ? s.nombre + ': ' + parrafos(cuerpo) : parrafos(cuerpo);
     lista.push({ valor, puntos: 40 - orden, pagina: s.pagina, linea: s.linea });
   });
@@ -587,6 +740,7 @@ function extraer() {
       manual: false, revisado: false
     };
   });
+  if (!ubic.manual) ubic = detectarUbicacion();
 }
 
 /* =============== Materiales =============== */
@@ -649,67 +803,76 @@ function extraerMateriales() {
 }
 
 /* =============== Interfaz =============== */
-const PESTANAS = [['resumen','Resumen'],['materiales','Materiales'],['documento','Documento'],['buscar','Buscador'],['entrenar','Entrenar']];
+const PESTANAS = [['resumen','Resumen'],['documento','Documento'],['buscar','Buscador'],['entrenar','Entrenar']];
 
 function pintar() {
   $('pestanas').replaceChildren(...PESTANAS.map(([id, t]) => h('button', {
-    textContent: id === 'materiales' ? `${t} (${materiales.length})` : t,
+    textContent: t,
     className: id === pestana ? 'activo' : '', onclick: () => { pestana = id; pintar(); }
   })));
   const v = $('vista'); v.replaceChildren();
-  ({ resumen: vResumen, materiales: vMateriales, documento: vDocumento, buscar: vBuscar, entrenar: vEntrenar })[pestana](v);
+  ({ resumen: vResumen, documento: vDocumento, buscar: vBuscar, entrenar: vEntrenar })[pestana](v);
 }
 function irA(pagina, linea) {
   actual = pagina; seleccion = new Set(linea == null ? [] : [linea]); pestana = 'documento'; pintar();
 }
-const indicador = (t, v, nota) => h('div', { className: 'ind' }, h('span', { className: 'suave' }, t), h('strong', {}, v), nota ? h('span', { className: 'suave' }, nota) : null);
-const sumaMateriales = () => materiales.reduce((s, m) => s + (numero(m.total) || 0), 0);
 
-function vResumen(v) {
-  const nOcr = paginas.filter(p => p.metodo === 'ocr').length;
-  const flojas = paginas.map((p, i) => [p, i]).filter(([p]) => p.metodo === 'ocr' && p.calidad < 70);
-  const revisados = h('strong');
-  const contar = () => { revisados.textContent = `${CAMPOS.filter(c => campos[c.id].revisado).length} de ${CAMPOS.length}`; };
-  contar();
-  const suma = sumaMateriales();
-  v.append(h('div', { className: 'indicadores' },
-    indicador('Monto total detectado', campos.monto.valor || 'No encontrado'),
-    indicador('Materiales detectados', String(materiales.length), suma ? 'Suma de la columna total: ' + dinero(suma) : 'Sin importes por material'),
-    indicador('Páginas leídas', String(paginas.length), `${nOcr} con OCR`),
-    h('div', { className: 'ind' }, h('span', { className: 'suave' }, 'Datos revisados'), revisados)));
-  if (flojas.length) v.append(h('div', { className: 'caja' },
-    h('b', { className: 'media' }, 'Páginas con lectura dudosa, revísalas: '),
-    flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))));
-
-  const tarjeta = c => {
-    const d = campos[c.id];
-    const etiqueta = d.revisado ? ['alta','Revisado'] : d.manual ? ['alta','Editado'] :
-      ({ alta:['alta','Coincidencia alta'], media:['media','Por confirmar'], baja:['baja','Dudoso'], nada:['nada','No encontrado'] })[d.nivel];
-    const area = h('textarea', {
-      value: d.valor, rows: Math.min(c.id === 'caracteristicas' ? 16 : 9, Math.max(2, d.valor.split('\n').reduce((n, x) => n + Math.ceil((x.length || 1) / 58), 0))), placeholder: c.tipo === 'menciones' ? 'El texto leído no menciona fichas ni certificados. Confírmalo en el documento.' : 'No encontrado. Búscalo en "Documento" o escríbelo aquí.',
-      oninput: e => { d.valor = e.target.value; d.manual = true; }
-    });
-    const otros = d.candidatos.filter(x => x.valor !== d.valor);
-    return h('div', { className: 'caja campo' + (d.revisado ? ' revisado' : ''), 'data-campo': c.id },
-      h('div', { className: 'fila' }, h('h3', {}, c.titulo), h('span', { className: 'etq ' + etiqueta[0] }, etiqueta[1])),
-      area,
-      h('div', { className: 'fila' },
-        h('label', {}, h('input', { type: 'checkbox', checked: d.revisado, onchange: e => {
-          d.revisado = e.target.checked; e.target.closest('.campo').classList.toggle('revisado', d.revisado); contar();
-        } }), ' Revisado'),
-        d.pagina != null ? h('button', { className: 'ficha', onclick: () => irA(d.pagina, d.linea) }, 'Ver en ' + nombrePagina(paginas[d.pagina])) : null),
-      otros.length ? h('div', { className: 'fila', style: 'margin-top:8px' }, h('span', { className: 'suave' }, 'Otras coincidencias:'),
-        otros.map(x => h('button', { className: 'ficha', title: x.valor.slice(0, 500), onclick: () => {
-          Object.assign(d, { valor: x.valor, pagina: x.pagina, linea: x.linea, manual: true, revisado: false }); pintar();
-        } }, nombrePagina(paginas[x.pagina])))) : null);
+// Texto ordenado: párrafos, lista o "Etiqueta: dato"
+function formato(c, valor) {
+  const lineas = valor.split('\n').map(x => x.replace(/^•\s*/, '').trim()).filter(Boolean);
+  const conEtiqueta = t => {
+    const m = t.match(/^([^:()]{2,60}(?:\([^)]*\))?):\s+(.*)$/);
+    return m ? [h('b', {}, m[1] + ': '), m[2]] : [t];
   };
-  [['Datos importantes', CAMPOS.slice(0, IMPORTANTES)], ['Otros datos', CAMPOS.slice(IMPORTANTES)]].forEach(([titulo, grupo]) =>
-    v.append(h('h2', { style: 'font-size:1.1rem' }, titulo), h('div', { className: 'campos' }, grupo.map(tarjeta))));
+  if (c.id === 'tiempoexp' && lineas.length > 1) return [h('p', {}, h('b', {}, lineas[0])), h('p', { className: 'suave' }, lineas.slice(1).join(' '))];
+  if (['requisitos','fichas','otros'].includes(c.id) && lineas.length > 1) return [h('ul', {}, lineas.map(t => h('li', {}, conEtiqueta(t))))];
+  return lineas.map(t => h('p', {}, conEtiqueta(t)));
 }
 
-function vMateriales(v) {
-  const cols = [['item','Ítem','7%'],['descripcion','Descripción','38%'],['unidad','Unidad','10%'],['cantidad','Cantidad','10%'],['pu','P. unitario','11%'],['total','Total','12%']];
-  const pie = h('p');
+function fila(c, editando = false) {
+  const d = campos[c.id];
+  const nodo = h('div', { className: 'dato', 'data-campo': c.id });
+  const cambiar = edit => nodo.replaceWith(fila(c, edit));
+  const nota = d.revisado ? ['alta','Revisado'] : !d.valor ? null : d.manual ? ['alta','Editado'] :
+    d.nivel === 'media' ? ['media','Por confirmar'] : d.nivel === 'baja' ? ['baja','Dudoso'] : null;
+  let cuerpo;
+  if (editando) {
+    const otros = d.candidatos.filter(x => x.valor !== d.valor);
+    cuerpo = h('div', {},
+      h('textarea', { value: d.valor, rows: Math.min(14, Math.max(3, Math.ceil(d.valor.length / 60) + 1)), 'aria-label': c.titulo,
+        oninput: e => { d.valor = e.target.value; d.manual = true; d.revisado = false; } }),
+      otros.length ? h('div', { className: 'fila' }, h('span', { className: 'suave' }, 'Usar otra coincidencia:'),
+        otros.map(x => h('button', { className: 'ficha', title: x.valor.slice(0, 500), onclick: () => {
+          Object.assign(d, { valor: x.valor, pagina: x.pagina, linea: x.linea, manual: true, revisado: false }); cambiar(true);
+        } }, nombrePagina(paginas[x.pagina])))) : null);
+  } else if (d.valor) {
+    const texto = h('div', { className: 'valor' }, formato(c, d.valor));
+    cuerpo = h('div', {}, texto);
+    if (d.valor.length > 420 || d.valor.split('\n').length > 6) {
+      texto.classList.add('corto');
+      cuerpo.append(h('button', { className: 'enlace', onclick: e => {
+        e.target.textContent = texto.classList.toggle('corto') ? 'Ver todo' : 'Ver menos';
+      } }, 'Ver todo'));
+    }
+  } else {
+    cuerpo = h('div', { className: 'valor vacio' }, c.tipo === 'menciones' ? 'El texto leído no pide fichas ni certificados. Confírmalo en el documento.' : 'No se encontró en el texto leído.');
+  }
+  nodo.append(
+    h('h3', {}, c.titulo, nota ? h('span', { className: 'nota ' + nota[0] }, nota[1]) : null),
+    cuerpo,
+    h('div', { className: 'acciones' },
+      d.pagina != null && d.valor ? h('button', { title: 'Ver en el documento', onclick: () => irA(d.pagina, d.linea) }, nombrePagina(paginas[d.pagina])) : null,
+      h('button', { onclick: () => cambiar(!editando) }, editando ? 'Listo' : 'Editar'),
+      h('button', { className: d.revisado ? 'hecho' : '', title: 'Marcar como revisado', 'aria-pressed': String(d.revisado), onclick: () => { d.revisado = !d.revisado; cambiar(false); } }, '✓')));
+  return nodo;
+}
+
+function tablaBienes() {
+  const precios = materiales.some(m => m.pu || m.total);
+  const cols = [['item','N°','8%'],['descripcion','Descripción del bien','auto'],['cantidad','Cantidad','13%'],['unidad','Unidad','15%'],
+    ...(precios ? [['pu','P. unitario','13%'],['total','Total','13%']] : [])];
+  const pie = h('span', { className: 'suave' });
+  const ajustar = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
   const estadoFila = (tr, m) => {
     const q = numero(m.cantidad), u = numero(m.pu), t = numero(m.total);
     const mal = q != null && u != null && t != null && !cuadra(q, u, t);
@@ -717,29 +880,77 @@ function vMateriales(v) {
     tr.title = mal ? `Cantidad × precio = ${dinero(q * u)}, no coincide con el total` : '';
   };
   const totales = () => {
-    const s = sumaMateriales(), ref = numero(campos.monto.valor);
-    pie.textContent = !s ? 'No se detectaron importes por material. Muchas bases solo publican el monto total.'
-      : `Suma de totales: ${dinero(s)}` + (ref != null ? `  |  Monto total detectado: ${dinero(ref)}  |  Diferencia: ${dinero(s - ref)}` : '');
+    const s = materiales.reduce((a, m) => a + (numero(m.total) || 0), 0), ref = numero(campos.monto.valor);
+    pie.textContent = !s ? '' : `Suma: ${dinero(s)}` + (ref != null ? `  ·  Monto total: ${dinero(ref)}  ·  Diferencia: ${dinero(s - ref)}` : '');
   };
+  const areas = [];
   const filas = materiales.map(m => {
     const tr = h('tr');
-    cols.forEach(([k, titulo]) => tr.append(h('td', {}, h('input', {
-      value: m[k], 'aria-label': titulo, oninput: e => { m[k] = e.target.value; m.manual = true; estadoFila(tr, m); totales(); }
-    }))));
-    tr.append(
-      h('td', {}, m.pagina != null ? h('button', { className: 'ficha', onclick: () => irA(m.pagina, m.linea) }, nombrePagina(paginas[m.pagina])) : ''),
-      h('td', {}, h('button', { className: 'ficha', title: 'Quitar fila', onclick: () => { materiales.splice(materiales.indexOf(m), 1); pintar(); } }, '✕')));
+    cols.forEach(([k, titulo]) => {
+      const e = h(k === 'descripcion' ? 'textarea' : 'input', { value: m[k], 'aria-label': titulo, oninput: ev => {
+        m[k] = ev.target.value; m.manual = true; estadoFila(tr, m); totales(); if (k === 'descripcion') ajustar(ev.target);
+      } });
+      if (k === 'descripcion') { e.rows = 1; areas.push(e); }
+      tr.append(h('td', { 'data-col': k, 'data-nombre': titulo }, e));
+    });
+    tr.append(h('td', { style: 'white-space:nowrap' },
+      m.pagina != null ? h('button', { className: 'ficha', title: 'Ver en el documento', onclick: () => irA(m.pagina, m.linea) }, nombrePagina(paginas[m.pagina])) : null, ' ',
+      h('button', { className: 'ficha', title: 'Quitar fila', onclick: () => { materiales.splice(materiales.indexOf(m), 1); pintar(); } }, '✕')));
     estadoFila(tr, m);
     return tr;
   });
   totales();
-  v.append(h('div', { className: 'caja' },
-    h('p', { className: 'suave' }, 'Edita cualquier celda. Las filas en naranja no cuadran (cantidad × precio). Una tabla repetida en varias partes de las bases puede aparecer más de una vez.'),
-    h('div', { className: 'tabla' }, h('table', { style: 'min-width:850px' },
-      h('thead', {}, h('tr', {}, cols.map(c => h('th', { style: 'width:' + c[2] }, c[1])), h('th', {}, 'Origen'), h('th'))),
-      h('tbody', {}, filas))),
-    pie,
-    h('button', { onclick: () => { materiales.push({ item:'', descripcion:'', unidad:'', cantidad:'', pu:'', total:'', pagina:null, manual:true }); pintar(); } }, 'Agregar fila')));
+  requestAnimationFrame(() => areas.forEach(ajustar));
+  return [
+    materiales.length ? h('div', { className: 'tabla' }, h('table', { className: 'bienes', style: `min-width:${precios ? 800 : 560}px` },
+      h('thead', {}, h('tr', {}, cols.map(c => h('th', { style: 'width:' + c[2] }, c[1])), h('th', { style: 'width:110px' }))),
+      h('tbody', {}, filas)))
+      : h('p', { className: 'sub vacio' }, 'No se detectó una tabla de bienes. Agrégalos aquí o desde la pestaña Documento.'),
+    h('div', { className: 'pie' },
+      h('button', { className: 'ficha', onclick: () => { materiales.push({ item:'', descripcion:'', unidad:'', cantidad:'', pu:'', total:'', pagina:null, manual:true }); pintar(); } }, '+ Agregar bien'), pie)
+  ];
+}
+
+function bloqueUbicacion() {
+  const caja = h('div');
+  const dibujar = () => {
+    const lista = (id, titulo, opciones, valor) => h('div', {}, h('label', { htmlFor: 'u-' + id }, titulo),
+      h('select', { id: 'u-' + id, disabled: !opciones.length, onchange: e => {
+        const v = e.target.value;
+        ubic = { dep: ubic.dep, prov: ubic.prov, dist: ubic.dist, [id]: v, manual: true, origen: 'Elegido por ti.' };
+        if (id === 'dep') ubic.prov = ubic.dist = '';
+        if (id === 'prov') ubic.dist = '';
+        recordarLugar(); dibujar();
+      } }, h('option', { value: '' }, 'Sin dato'), opciones.map(o => h('option', { value: o, selected: o === valor }, o))));
+    const direccion = campos.lugar.valor.trim();
+    caja.replaceChildren(
+      h('div', { className: 'ubic' },
+        lista('dep', 'Departamento', Object.keys(UBIGEO), ubic.dep),
+        lista('prov', 'Provincia', ubic.dep ? Object.keys(UBIGEO[ubic.dep]) : [], ubic.prov),
+        lista('dist', 'Distrito', ubic.prov ? UBIGEO[ubic.dep][ubic.prov] : [], ubic.dist)),
+      h('p', { className: 'suave ubic-nota' }, ubic.origen || 'El texto leído no indica departamento, provincia ni distrito. Elígelos en las listas.', ' ',
+        direccion ? h('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(direccion), target: '_blank', rel: 'noopener noreferrer' }, 'Buscar la dirección en el mapa') : null));
+  };
+  dibujar();
+  return caja;
+}
+
+function vResumen(v) {
+  const flojas = paginas.map((p, i) => [p, i]).filter(([p]) => p.metodo === 'ocr' && p.calidad < 70);
+  const informe = h('div', { className: 'informe' },
+    h('div', { className: 'portada' },
+      h('h2', {}, campos.objeto.valor || archivos.map(a => a.name).join(', ')),
+      h('div', { className: 'suave' }, [campos.entidad.valor, campos.proceso.valor, campos.monto.valor, `${paginas.length} página(s) leídas`].filter(Boolean).join('  ·  '))),
+    flojas.length ? h('div', { className: 'caja' }, h('b', { className: 'media' }, 'Páginas con lectura dudosa, revísalas: '),
+      flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))) : null);
+  SECCIONES.forEach(([titulo, ids], n) => {
+    const filas = ids.map(id => fila(CAMPO[id]));
+    if (n === 0) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `1. ${titulo}`), tablaBienes(), filas));
+    else if (n === 1) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `2. ${titulo}`), bloqueUbicacion(), filas));
+    else if (n < SECCIONES.length - 1) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `${n + 1}. ${titulo}`), filas));
+    else informe.append(h('details', { className: 'bloque' }, h('summary', {}, titulo), filas));
+  });
+  v.append(informe);
 }
 
 function vDocumento(v) {
@@ -802,7 +1013,7 @@ function vDocumento(v) {
               materiales.push({ ...f, pagina: actual, linea: i, manual: true });
             });
             pintar();
-          } }, 'Agregar como material')),
+          } }, 'Agregar como bien')),
         aviso)));
   refrescar();
   dibujarPagina(p, 1300).then(c => {
@@ -894,13 +1105,19 @@ async function exportarExcel() {
       XLSX.utils.book_append_sheet(libro, s, nombre);
     };
     const origen = i => i == null ? '' : `${paginas[i].archivo} p. ${paginas[i].num}`;
-    hoja('Resumen', [['Dato','Valor','Origen','Revisado'], ...CAMPOS.map(c => {
-      const d = campos[c.id];
-      return [c.titulo, d.valor.slice(0, 32000) || 'No encontrado', origen(d.pagina), d.revisado ? 'Sí' : 'No'];
-    })], [28, 90, 28, 10]);
     const celda = x => { const n = numero(x); return n != null && /^[\d.,\s]+$/.test(x) ? n : x; };
-    hoja('Materiales', [['Ítem','Descripción','Unidad','Cantidad','P. unitario','Total','Origen'],
-      ...materiales.map(m => [m.item, m.descripcion, m.unidad, celda(m.cantidad), celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 60, 12, 12, 14, 14, 28]);
+    hoja('Bienes', [['N°','Descripción del bien','Cantidad','Unidad','P. unitario','Total','Origen'],
+      ...materiales.map(m => [m.item, m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 60, 12, 14, 14, 14, 28]);
+    const filas = [['Sección','Dato','Valor','Origen','Revisado']];
+    SECCIONES.forEach(([titulo, ids]) => {
+      if (ids.includes('lugar')) [['Departamento', ubic.dep], ['Provincia', ubic.prov], ['Distrito', ubic.dist]]
+        .forEach(([t, v]) => filas.push([titulo, t, v || 'Sin dato', '', '']));
+      ids.forEach(id => {
+        const d = campos[id];
+        filas.push([titulo, CAMPO[id].titulo, d.valor.slice(0, 32000) || 'No se encontró', origen(d.pagina), d.revisado ? 'Sí' : 'No']);
+      });
+    });
+    hoja('Resumen', filas, [26, 30, 90, 28, 10]);
     XLSX.writeFile(libro, 'licitacion.xlsx');
   } catch (err) { alert('No se pudo crear el Excel: ' + err.message); }
 }
@@ -923,7 +1140,7 @@ $('btnCancelar').onclick = () => { cancelado = true; $('estado').textContent = '
 $('btnExcel').onclick = exportarExcel;
 $('btnNuevo').onclick = () => {
   if (!confirm('Se perderán los datos de este análisis que no hayas descargado. ¿Continuar?')) return;
-  paginas = []; campos = {}; materiales = []; consulta = ''; dibujo++;
+  paginas = []; campos = {}; materiales = []; ubic = {}; consulta = ''; dibujo++;
   elegir([]); $('archivos').value = '';
   $('panel').hidden = true; $('inicio').hidden = false; $('btnExcel').hidden = $('btnNuevo').hidden = true;
 };

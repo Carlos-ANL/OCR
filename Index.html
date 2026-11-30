@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lector de Licitaciones</title>
+<style>
+:root{--fondo:#eef1f5;--caja:#fff;--texto:#182230;--suave:#5f6b7a;--linea:#d9dee6;--marca:#0f4c81;--marca2:#e8f1fa;--ok:#18794e;--aviso:#a15c00;--mal:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto);font-size:15px}
+header{background:var(--marca);color:#fff;padding:14px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:1.25rem;flex:1}
+header button{color:var(--texto)}
+main{max-width:1200px;margin:0 auto;padding:16px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--linea);background:var(--caja);border-radius:6px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--marca)}
+button.principal{background:var(--marca);border-color:var(--marca);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{border:1px solid var(--linea);border-radius:6px;padding:7px;background:#fff}
+textarea{width:100%;resize:vertical}
+.caja{background:var(--caja);border:1px solid var(--linea);border-radius:10px;padding:16px;margin-bottom:12px}
+#zona{display:block;border:2px dashed #aab6c6;border-radius:10px;padding:38px 16px;text-align:center;cursor:pointer;background:var(--caja)}
+#zona.activa{background:var(--marca2);border-color:var(--marca)}
+#zona b{display:block;font-size:1.15rem;margin-bottom:6px}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.suave{color:var(--suave);font-size:.87rem}
+progress{width:100%;height:14px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid var(--linea)}
+nav button{border:0;background:none;border-radius:6px 6px 0 0;padding:10px 16px}
+nav button.activo{background:var(--marca);color:#fff}
+.indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
+.ind{background:var(--caja);border:1px solid var(--linea);border-radius:10px;padding:12px 14px}
+.ind strong{display:block;font-size:1.3rem;margin-top:3px;overflow-wrap:anywhere}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));gap:12px;align-items:start}
+.campo{margin:0}
+.campo h3{margin:0;font-size:1rem;flex:1;color:var(--marca)}
+.campo textarea{margin:10px 0 8px;min-height:62px}
+.campo.revisado{border-color:var(--ok);background:#f3faf6}
+.etq{font-size:.75rem;border-radius:20px;padding:2px 9px;border:1px solid currentColor}
+.alta{color:var(--ok)}.media{color:var(--aviso)}.baja,.nada{color:var(--mal)}
+.ficha{font-size:.8rem;padding:3px 9px}
+.tabla{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{border-bottom:1px solid var(--linea);padding:5px;text-align:left}
+td input{width:100%;border-color:transparent;background:transparent;padding:5px}
+td input:focus{border-color:var(--marca);background:#fff}
+tr.revisar td{background:#fff4e0}
+.visor{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start}
+.hoja{position:relative;overflow:auto;max-height:75vh;padding:0;background:#777}
+.hoja canvas{display:block;width:100%;height:auto}
+.marco{position:absolute;cursor:pointer;border-radius:2px}
+.marco:hover{background:rgba(15,76,129,.15)}
+.marco.sel{background:rgba(255,196,0,.35);outline:1px solid #c98e00}
+.lienzo{position:relative}
+.texto{max-height:52vh;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:.8rem;border:1px solid var(--linea);border-radius:6px}
+.texto div{padding:2px 8px;cursor:pointer;white-space:pre-wrap}
+.texto div:hover{background:var(--marca2)}
+.texto div.sel{background:#ffe9a8}
+mark{background:#ffe066}
+.resultado{cursor:pointer}
+.resultado:hover{border-color:var(--marca)}
+.reglas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+[hidden]{display:none!important}
+.error{color:var(--mal)}
+@media(max-width:800px){.visor{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lector de Licitaciones</h1>
+  <button id="btnExcel" hidden>Descargar Excel</button>
+  <button id="btnNuevo" hidden>Nuevo análisis</button>
+</header>
+<main>
+  <section id="inicio">
+    <label id="zona" for="archivos">
+      <b>Arrastra aquí las bases de la licitación</b>
+      PDF, JPG o PNG. Puedes elegir varios archivos.
+    </label>
+    <input type="file" id="archivos" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
+    <div class="caja" style="margin-top:12px">
+      <div id="lista" class="suave">Aún no elegiste archivos.</div>
+      <div class="fila" style="margin-top:12px">
+        <label><input type="checkbox" id="forzar"> Aplicar OCR a todas las páginas (más lento)</label>
+        <button class="principal" id="btnLeer" disabled>Leer documentos</button>
+        <button id="btnCancelar" hidden>Cancelar</button>
+      </div>
+      <div id="avance" hidden style="margin-top:12px"><progress id="barra" max="1" value="0"></progress></div>
+      <div id="estado" role="status" style="margin-top:8px"></div>
+    </div>
+    <p class="suave">Tus documentos se procesan en este navegador y no se suben a ningún servidor. Se necesita internet para cargar las librerías de lectura y OCR.</p>
+  </section>
+
+  <section id="panel" hidden>
+    <nav id="pestanas"></nav>
+    <div id="vista"></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const CDN = 'https://cdn.jsdelivr.net/npm/';
+const LIB = {
+  pdf: CDN + 'pdfjs-dist@4.10.38/',
+  ocr: CDN + 'tesseract.js@6.0.1/dist/tesseract.min.js',
+  xlsx: CDN + 'xlsx@0.18.5/dist/xlsx.full.min.js'
+};
+
+/* =============== Reglas de extracción (editables en la pestaña "Entrenar") =============== */
+const CAMPOS = [
+  ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','entidad contratante','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
+  ['proceso','Procedimiento','linea',['nomenclatura','licitacion publica','adjudicacion simplificada','concurso publico','subasta inversa','comparacion de precios','contratacion directa']],
+  ['objeto','Objeto de la contratación','bloque',['objeto de la convocatoria','objeto de la contratacion','denominacion de la contratacion','objeto']],
+  ['monto','Monto total / cuantía','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base']],
+  ['experiencia','Experiencia del postor','bloque',['experiencia del postor en la especialidad','experiencia del postor','monto facturado acumulado','experiencia']],
+  ['similares','Bienes similares','bloque',['se consideran bienes similares','bienes similares','similares a los siguientes']],
+  ['pago','Plazo y forma de pago','plazo',['forma de pago','plazo de pago','condiciones de pago','plazo para el pago']],
+  ['plazo','Plazo de entrega','plazo',['plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion']],
+  ['lugar','Lugar de entrega','lugar',['lugar de entrega','lugar de ejecucion','punto de entrega','lugar y plazo','lugar de la prestacion']],
+  ['garantias','Garantías','bloque',['garantia de fiel cumplimiento','garantia comercial','garantias','carta fianza','garantia']],
+  ['penalidades','Penalidades','bloque',['penalidad por mora','otras penalidades','penalidades','penalidad']],
+  ['adelantos','Adelantos','bloque',['adelantos','adelanto directo','adelanto']],
+  ['requisitos','Requisitos y documentos','bloque',['documentos para la admision de la oferta','documentos de presentacion obligatoria','requisitos de calificacion','habilitacion']],
+  ['muestras','Muestras','bloque',['presentacion de muestras','entrega de muestras','muestras','muestra']],
+  ['cronograma','Cronograma','bloque',['cronograma del procedimiento','calendario del procedimiento','cronograma']],
+  ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad']],
+  ['otros','Otros términos','bloque',['sistema de contratacion','modalidad de pago','vigencia del contrato','vicios ocultos','vigencia de la oferta']]
+].map(([id,titulo,tipo,claves]) => ({id,titulo,tipo,claves}));
+
+const CLAVE_REGLAS = 'lector-licitaciones-reglas-v1';
+const reglasBase = () => Object.fromEntries(CAMPOS.map(c => [c.id, [...c.claves]]));
+function cargarReglas() {
+  const r = reglasBase();
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_REGLAS) || '{}');
+    CAMPOS.forEach(c => { if (Array.isArray(g[c.id])) r[c.id] = g[c.id].filter(x => typeof x === 'string'); });
+  } catch (e) { /* sin almacenamiento: se usan las reglas base */ }
+  return r;
+}
+function guardarReglas() {
+  try { localStorage.setItem(CLAVE_REGLAS, JSON.stringify(reglas)); return true; }
+  catch (e) { return false; }
+}
+
+/* =============== Estado =============== */
+let reglas = cargarReglas();
+let archivos = [], paginas = [], campos = {}, materiales = [];
+let pestana = 'resumen', actual = 0, seleccion = new Set(), consulta = '';
+let cancelado = false, pdfjs = null, ocrWorker = null, dibujo = 0, avanceBase = 0;
+
+/* =============== Utilidades =============== */
+const $ = id => document.getElementById(id);
+function h(tag, props, ...hijos) {
+  const n = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k in n) n[k] = v;
+    else n.setAttribute(k, v);
+  });
+  hijos.flat().forEach(x => { if (x != null && x !== false) n.append(x); });
+  return n;
+}
+// Minúsculas y sin tildes, conservando la misma longitud que el original
+const norm = s => Array.from(s.normalize('NFC'), c => (c.normalize('NFD')[0] || c).toLowerCase()[0]).join('');
+const escReg = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const RE_MONTO = /(?:S\s?\/\.?|US\s?\$|\$)\s?\d[\d.,' ]*\d|(?:S\s?\/\.?|US\s?\$|\$)\s?\d/i;
+const RE_PLAZO = /\d+\s*\)?\s*d[ií]as?|\(\d+\)\s*d[ií]as?/i;
+const RE_LUGAR = /almac[eé]n|\bav\.|avenida|\bjr\.|jir[oó]n|\bcalle\b|distrito|sede|local/i;
+function numero(s) {
+  let t = String(s == null ? '' : s).replace(/[^\d.,]/g, '').replace(/^[.,]+|[.,]+$/g, '');
+  if (!t) return null;
+  const m = t.match(/[.,](\d+)$/);
+  if (m && (m[1].length !== 3 || /^0[.,]/.test(t))) t = t.slice(0, m.index).replace(/[.,]/g, '') + '.' + m[1];
+  else t = t.replace(/[.,]/g, '');
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+const dinero = n => n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nombrePagina = p => (archivos.length > 1 ? p.archivo + ' · ' : '') + 'p. ' + p.num;
+function cargarScript(src) {
+  return new Promise((ok, mal) => {
+    document.head.append(h('script', { src, onload: ok, onerror: () => mal(new Error('No se pudo cargar una librería. Revisa tu conexión.')) }));
+  });
+}
+
+/* =============== Lectura de PDF e imágenes =============== */
+async function cargarPdfjs() {
+  if (pdfjs) return pdfjs;
+  pdfjs = await import(LIB.pdf + 'build/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = LIB.pdf + 'build/pdf.worker.min.mjs';
+  return pdfjs;
+}
+
+// Une palabras en líneas según su posición vertical
+function armarLineas(palabras) {
+  const orden = palabras.filter(w => w.t.trim()).sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
+  const filas = [];
+  orden.forEach(w => {
+    const cy = (w.y0 + w.y1) / 2, f = filas[filas.length - 1];
+    if (f && Math.abs(cy - f.cy) < Math.min(f.alto, w.y1 - w.y0) * 0.6) {
+      f.w.push(w); f.cy = (f.cy * (f.w.length - 1) + cy) / f.w.length;
+    } else filas.push({ cy, alto: w.y1 - w.y0, w: [w] });
+  });
+  return filas.map(f => {
+    f.w.sort((a, b) => a.x0 - b.x0);
+    return {
+      texto: f.w.map(w => w.t).join(' '),
+      x0: f.w[0].x0, x1: Math.max(...f.w.map(w => w.x1)),
+      y0: Math.min(...f.w.map(w => w.y0)), y1: Math.max(...f.w.map(w => w.y1))
+    };
+  });
+}
+
+async function palabrasPdf(page) {
+  const vp = page.getViewport({ scale: 1 });
+  const contenido = await page.getTextContent();
+  const out = [];
+  contenido.items.forEach(it => {
+    if (!it.str || !it.str.trim()) return;
+    const m = pdfjs.Util.transform(vp.transform, it.transform);
+    const alto = Math.hypot(m[2], m[3]) || 10;
+    const porLetra = it.width / it.str.length;
+    for (const r of it.str.matchAll(/\S+/g)) {
+      const x0 = m[4] + r.index * porLetra;
+      out.push({ t: r[0], x0, x1: x0 + r[0].length * porLetra, y0: m[5] - alto, y1: m[5] });
+    }
+  });
+  return out;
+}
+
+// Blanco y negro suave y borrado de líneas de tablas, que confunden al OCR
+function limpiar(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const { width: W, height: H } = canvas;
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const gris = new Uint8Array(W * H);
+  for (let i = 0; i < gris.length; i++) gris[i] = (d[i*4] * 3 + d[i*4+1] * 6 + d[i*4+2]) / 10;
+  const borrar = new Uint8Array(W * H);
+  const barrer = (n, m, idx, minimo) => {
+    for (let a = 0; a < n; a++) {
+      let ini = -1;
+      for (let b = 0; b <= m; b++) {
+        const oscuro = b < m && gris[idx(a, b)] < 150;
+        if (oscuro && ini < 0) ini = b;
+        if (!oscuro && ini >= 0) {
+          // Se borra también el borde difuso a cada lado del trazo
+          if (b - ini >= minimo) for (let o = Math.max(0, a - 2); o <= Math.min(n - 1, a + 2); o++)
+            for (let k = ini; k < b; k++) borrar[idx(o, k)] = 1;
+          ini = -1;
+        }
+      }
+    }
+  };
+  barrer(H, W, (y, x) => y * W + x, Math.round(W * 0.07));
+  barrer(W, H, (x, y) => y * W + x, Math.round(W * 0.045));
+  for (let i = 0; i < gris.length; i++) {
+    const v = borrar[i] ? 255 : gris[i];
+    d[i*4] = d[i*4+1] = d[i*4+2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+async function iniciarOcr() {
+  if (ocrWorker) return ocrWorker;
+  if (!window.Tesseract) await cargarScript(LIB.ocr);
+  ocrWorker = await Tesseract.createWorker('spa', 1, {
+    logger: m => { if (m.status === 'recognizing text') $('barra').value = avanceBase + m.progress / Number($('barra').dataset.total || 1); }
+  });
+  await ocrWorker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+  return ocrWorker;
+}
+
+async function dibujarPagina(p, anchoMaximo) {
+  const canvas = document.createElement('canvas');
+  const escala = anchoMaximo / p.ancho;
+  canvas.width = Math.round(p.ancho * escala);
+  canvas.height = Math.round(p.alto * escala);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (p.imagen) ctx.drawImage(p.imagen, 0, 0, canvas.width, canvas.height);
+  else await p.pdfPage.render({ canvasContext: ctx, viewport: p.pdfPage.getViewport({ scale: escala }) }).promise;
+  return canvas;
+}
+
+async function ocr(p) {
+  const worker = await iniciarOcr();
+  const ancho = Math.min(2400, Math.max(1700, p.ancho * 2.5));
+  const canvas = await dibujarPagina(p, ancho);
+  limpiar(canvas);
+  const { data } = await worker.recognize(canvas, {}, { blocks: true });
+  const f = p.ancho / canvas.width;
+  const palabras = [];
+  (data.blocks || []).forEach(b => b.paragraphs.forEach(pa => pa.lines.forEach(l => l.words.forEach(w => {
+    if (w.confidence < 25) return;
+    palabras.push({ t: w.text, x0: w.bbox.x0 * f, x1: w.bbox.x1 * f, y0: w.bbox.y0 * f, y1: w.bbox.y1 * f });
+  }))));
+  canvas.width = canvas.height = 0;
+  return { palabras, calidad: Math.round(data.confidence) };
+}
+
+async function leerDocumentos() {
+  cancelado = false;
+  paginas = []; campos = {}; materiales = [];
+  $('btnLeer').disabled = true; $('btnCancelar').hidden = false; $('avance').hidden = false;
+  $('estado').className = '';
+  const forzar = $('forzar').checked;
+  try {
+    const cola = [];
+    $('estado').textContent = 'Abriendo archivos…';
+    for (const a of archivos) {
+      if (/\.pdf$/i.test(a.name)) {
+        await cargarPdfjs();
+        const doc = await pdfjs.getDocument({
+          data: await a.arrayBuffer(), isEvalSupported: false,
+          cMapUrl: LIB.pdf + 'cmaps/', cMapPacked: true, standardFontDataUrl: LIB.pdf + 'standard_fonts/'
+        }).promise;
+        for (let n = 1; n <= doc.numPages; n++) cola.push({ archivo: a.name, num: n, doc });
+      } else {
+        const imagen = await createImageBitmap(a);
+        cola.push({ archivo: a.name, num: 1, imagen, ancho: imagen.width, alto: imagen.height });
+      }
+    }
+    $('barra').dataset.total = cola.length;
+    for (let i = 0; i < cola.length; i++) {
+      if (cancelado) throw new Error('Lectura cancelada.');
+      const p = cola[i];
+      avanceBase = i / cola.length; $('barra').value = avanceBase;
+      $('estado').textContent = `Leyendo página ${i + 1} de ${cola.length} (${p.archivo})…`;
+      let palabras = [];
+      if (p.doc) {
+        p.pdfPage = await p.doc.getPage(p.num);
+        const vp = p.pdfPage.getViewport({ scale: 1 });
+        p.ancho = vp.width; p.alto = vp.height;
+        palabras = await palabrasPdf(p.pdfPage);
+      }
+      const letras = palabras.reduce((s, w) => s + w.t.length, 0);
+      p.metodo = 'texto';
+      if (forzar || letras < 100) {
+        $('estado').textContent = `Aplicando OCR: página ${i + 1} de ${cola.length} (${p.archivo})…`;
+        const r = await ocr(p);
+        if (forzar || r.palabras.reduce((s, w) => s + w.t.length, 0) > letras) {
+          palabras = r.palabras; p.metodo = 'ocr'; p.calidad = r.calidad;
+        }
+      }
+      p.lineas = armarLineas(palabras);
+      paginas.push(p);
+    }
+    $('estado').textContent = '';
+    extraer(); extraerMateriales();
+    actual = 0; pestana = 'resumen'; seleccion.clear();
+    $('inicio').hidden = true; $('panel').hidden = false;
+    $('btnExcel').hidden = $('btnNuevo').hidden = false;
+    pintar();
+  } catch (err) {
+    $('estado').className = 'error';
+    $('estado').textContent = err.name === 'PasswordException'
+      ? 'El PDF tiene contraseña. Quítala y vuelve a intentarlo.' : 'No se pudo leer: ' + (err.message || err);
+  } finally {
+    if (ocrWorker) { await ocrWorker.terminate(); ocrWorker = null; }
+    $('btnLeer').disabled = !archivos.length; $('btnCancelar').hidden = true; $('avance').hidden = true;
+  }
+}
+
+/* =============== Extracción por reglas =============== */
+function esTitulo(t) {
+  t = t.trim();
+  if (/^(CAP[IÍ]TULO|ANEXO|SECCI[OÓ]N)\b/.test(t)) return true;
+  if (/^(\d{1,2}(\.\d{1,2}){0,3}\.?|[A-Z]\.)\s+[A-ZÁÉÍÓÚÑ]{3,}/.test(t)) return true;
+  const letras = t.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '');
+  return letras.length > 7 && letras === letras.toUpperCase() && !/\d{3}/.test(t);
+}
+
+function candidatos(campo) {
+  const lista = [];
+  const claves = reglas[campo.id].map(k => norm(k.trim())).filter(Boolean);
+  paginas.forEach((p, ip) => p.lineas.forEach((l, il) => {
+    const n = norm(l.texto);
+    let mejor = null;
+    claves.forEach((k, orden) => {
+      const m = n.match(new RegExp('(^|[^a-z0-9])' + escReg(k) + '(?![a-z0-9])'));
+      if (!m) return;
+      const pos = m.index + m[1].length;
+      const delante = n.slice(0, pos).trim();
+      const alInicio = !delante || /^([\divx]+[.)]?)+$|^[a-z][.)]$|^[•\-*]$/.test(delante);
+      let puntos = Math.max(0, 8 - orden) + (alInicio ? 5 : 0);
+      if (!mejor || puntos > mejor.puntos) mejor = { puntos, pos, largo: k.length, alInicio };
+    });
+    if (!mejor) return;
+
+    const original = l.texto.normalize('NFC');
+    const resto = original.slice(mejor.pos + mejor.largo).replace(/^[\s:.\-–|]+/, '');
+    const titulo = mejor.alInicio && esTitulo(l.texto);
+    const partes = [];
+    let valor;
+    if (campo.tipo === 'linea') {
+      valor = original.replace(/^[^:]{0,60}:\s*/, '').trim();
+      // Si la línea es solo el encabezado, el dato está en la siguiente
+      if ((!valor || (titulo && !resto)) && p.lineas[il + 1]) valor = p.lineas[il + 1].texto.replace(/^[^:]{0,60}:\s*/, '').trim();
+    } else {
+      if (!mejor.alInicio) partes.push(original);
+      else if (resto) partes.push(resto);
+      const max = campo.tipo === 'bloque' ? 14 : 7;
+      // Si la sección continúa en la página siguiente, se sigue leyendo
+      let pg = ip, j = il + 1;
+      while (partes.length < max) {
+        if (j >= paginas[pg].lineas.length) {
+          const sig = paginas[pg + 1];
+          if (pg !== ip || !sig || sig.archivo !== p.archivo) break;
+          pg++; j = 0; continue;
+        }
+        const t = paginas[pg].lineas[j++].texto;
+        if (/^\s*(p[aá]gina\s*)?\d{1,3}\s*$/i.test(t)) continue;
+        if (esTitulo(t) && (partes.length || !titulo)) break;
+        partes.push(t);
+      }
+      valor = partes.join('\n').trim();
+    }
+    let puntos = mejor.puntos + (titulo && campo.tipo !== 'linea' ? 4 : 0);
+    if (campo.tipo === 'linea' && mejor.alInicio && original.includes(':')) puntos += 6;
+    if (campo.tipo === 'bloque' && !mejor.alInicio) puntos -= 6;
+    if (/\.{5,}|(\.\s){5,}/.test(l.texto)) puntos -= 20;          // índice
+    if (valor.length < 3) puntos -= 10;
+    const inicio = valor.slice(0, 350);
+    if (campo.tipo === 'monto') {
+      const m = (resto + '\n' + valor).match(RE_MONTO);
+      if (m) { puntos += 12; valor = m[0].trim(); } else puntos -= 8;
+    }
+    if (campo.tipo === 'plazo' && RE_PLAZO.test(inicio)) puntos += 8;
+    if (campo.tipo === 'lugar' && RE_LUGAR.test(inicio)) puntos += 6;
+    if (campo.id === 'proceso' && /n\s?[°º.o]\s*\.?\s*\d/i.test(l.texto)) puntos += 8;
+    if (campo.id === 'entidad' && ip === 0) puntos += 5;
+    if (puntos > 0 && valor) lista.push({ valor, puntos, pagina: ip, linea: il });
+  }));
+  lista.sort((a, b) => b.puntos - a.puntos || a.pagina - b.pagina);
+  const unicos = [];
+  lista.forEach(c => {
+    if (!unicos.some(u => u.valor === c.valor || (u.pagina === c.pagina && Math.abs(u.linea - c.linea) < 4))) unicos.push(c);
+  });
+  return unicos.slice(0, 6);
+}
+
+function extraer() {
+  CAMPOS.forEach(c => {
+    const previo = campos[c.id];
+    const cs = candidatos(c);
+    if (previo && (previo.manual || previo.revisado)) { previo.candidatos = cs; return; }
+    const m = cs[0];
+    campos[c.id] = {
+      candidatos: cs, valor: m ? m.valor : '', pagina: m ? m.pagina : null, linea: m ? m.linea : null,
+      nivel: !m ? 'nada' : m.puntos >= 18 ? 'alta' : m.puntos >= 10 ? 'media' : 'baja',
+      manual: false, revisado: false
+    };
+  });
+}
+
+/* =============== Materiales =============== */
+const RE_UNIDAD = /^(und|unds|unid|unidad|unidades|un|u\.?n\.?d\.?|par|pares|millar|millares|ciento|docena|docenas|kg|kilo|kilos|kilogramo|gr|m|mt|mts|ml|m2|m3|metro|metros|yd|yarda|yardas|rollo|rollos|cono|conos|caja|cajas|paquete|paquetes|juego|juegos|kit|kits|global|glb|servicio|pieza|piezas|pza|gal[oó]n|galones|gln|litro|litros|lt|bolsa|bolsas|set|uniforme|resma|frasco|balde)\.?$/i;
+const RE_NUM = /^\d{1,3}([.,]\d{3})*([.,]\d{1,4})?$|^\d+([.,]\d{1,4})?$/;
+const cuadra = (a, b, c) => a != null && b != null && c != null && Math.abs(a * b - c) <= Math.max(0.05, c * 0.001);
+
+function leerFila(texto, enTabla) {
+  const t = texto.replace(/[|[\]_]+/g, ' ').replace(/(S\s?\/\.?|US\s?\$)/gi, ' ').trim().split(/\s+/);
+  let item = '';
+  if (t.length > 1 && /^(\d{1,3}|\d{1,2}\.\d{1,2})[.)]?$/.test(t[0])) item = t.shift().replace(/[.)]$/, '');
+  const nums = [];
+  while (t.length && nums.length < 3 && RE_NUM.test(t[t.length - 1])) nums.unshift(t.pop());
+  let unidad = '', cantidad = '', pu = '', total = '';
+  if (t.length > 1 && RE_UNIDAD.test(t[t.length - 1])) {
+    unidad = t.pop();
+    const antes = t[t.length - 1];
+    const ordenCU = RE_NUM.test(antes) && nums.length < 3 &&
+      (!nums.length || cuadra(numero(antes), numero(nums[0]), numero(nums[1])));
+    if (ordenCU) { cantidad = t.pop(); [pu = '', total = ''] = nums; }
+    else if (nums.length) [cantidad, pu = '', total = ''] = nums;
+    else return null;
+  } else {
+    if (!enTabla || !item || !nums.length) return null;
+    [cantidad, pu = '', total = ''] = nums;
+  }
+  const descripcion = t.join(' ');
+  if (!/[a-záéíóúñ]{3}/i.test(descripcion)) return null;
+  return { item, descripcion, unidad, cantidad, pu, total };
+}
+
+function extraerMateriales() {
+  const manuales = materiales.filter(m => m.manual);
+  const vistos = new Map();
+  paginas.forEach((p, ip) => {
+    let enTabla = false, fallos = 0, previa = null, lineaPrevia = null;
+    p.lineas.forEach((l, il) => {
+      const n = norm(l.texto);
+      if (/(descripcion|bien|detalle|denominacion|concepto|material)/.test(n) && /\bcant(idad|\.)?(?![a-z])/.test(n)) {
+        enTabla = true; fallos = 0; previa = null; return;
+      }
+      if (/^\s*(sub\s?total|total|monto total|son:)/.test(n) || (esTitulo(l.texto) && !/\d\s*$/.test(l.texto))) {
+        enTabla = false; previa = null; return;
+      }
+      const f = leerFila(l.texto, enTabla);
+      if (f) {
+        const clave = norm([f.item, f.descripcion, f.unidad, f.cantidad, f.pu, f.total].join('|'));
+        if (!vistos.has(clave)) vistos.set(clave, { ...f, pagina: ip, linea: il });
+        previa = vistos.get(clave); lineaPrevia = l; fallos = 0;
+      } else if (enTabla) {
+        // Descripción que continúa en la línea siguiente
+        const alto = l.y1 - l.y0;
+        if (previa && l.y0 - lineaPrevia.y1 < alto * 0.8 && !/\d{1,3}([.,]\d{3})*[.,]\d{2}\s*$/.test(l.texto) && l.x0 > lineaPrevia.x0 + alto) {
+          previa.descripcion += ' ' + l.texto; lineaPrevia = l;
+        } else { previa = null; if (++fallos > 3) enTabla = false; }
+      }
+    });
+  });
+  materiales = [...vistos.values(), ...manuales];
+}
+
+/* =============== Interfaz =============== */
+const PESTANAS = [['resumen','Resumen'],['materiales','Materiales'],['documento','Documento'],['buscar','Buscador'],['entrenar','Entrenar']];
+
+function pintar() {
+  $('pestanas').replaceChildren(...PESTANAS.map(([id, t]) => h('button', {
+    textContent: id === 'materiales' ? `${t} (${materiales.length})` : t,
+    className: id === pestana ? 'activo' : '', onclick: () => { pestana = id; pintar(); }
+  })));
+  const v = $('vista'); v.replaceChildren();
+  ({ resumen: vResumen, materiales: vMateriales, documento: vDocumento, buscar: vBuscar, entrenar: vEntrenar })[pestana](v);
+}
+function irA(pagina, linea) {
+  actual = pagina; seleccion = new Set(linea == null ? [] : [linea]); pestana = 'documento'; pintar();
+}
+const indicador = (t, v, nota) => h('div', { className: 'ind' }, h('span', { className: 'suave' }, t), h('strong', {}, v), nota ? h('span', { className: 'suave' }, nota) : null);
+const sumaMateriales = () => materiales.reduce((s, m) => s + (numero(m.total) || 0), 0);
+
+function vResumen(v) {
+  const nOcr = paginas.filter(p => p.metodo === 'ocr').length;
+  const flojas = paginas.map((p, i) => [p, i]).filter(([p]) => p.metodo === 'ocr' && p.calidad < 70);
+  const revisados = h('strong');
+  const contar = () => { revisados.textContent = `${CAMPOS.filter(c => campos[c.id].revisado).length} de ${CAMPOS.length}`; };
+  contar();
+  const suma = sumaMateriales();
+  v.append(h('div', { className: 'indicadores' },
+    indicador('Monto total detectado', campos.monto.valor || 'No encontrado'),
+    indicador('Materiales detectados', String(materiales.length), suma ? 'Suma de la columna total: ' + dinero(suma) : 'Sin importes por material'),
+    indicador('Páginas leídas', String(paginas.length), `${nOcr} con OCR`),
+    h('div', { className: 'ind' }, h('span', { className: 'suave' }, 'Datos revisados'), revisados)));
+  if (flojas.length) v.append(h('div', { className: 'caja' },
+    h('b', { className: 'media' }, 'Páginas con lectura dudosa, revísalas: '),
+    flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))));
+
+  v.append(h('div', { className: 'campos' }, CAMPOS.map(c => {
+    const d = campos[c.id];
+    const etiqueta = d.revisado ? ['alta','Revisado'] : d.manual ? ['alta','Editado'] :
+      ({ alta:['alta','Coincidencia alta'], media:['media','Por confirmar'], baja:['baja','Dudoso'], nada:['nada','No encontrado'] })[d.nivel];
+    const area = h('textarea', {
+      value: d.valor, rows: Math.min(9, Math.max(2, d.valor.split('\n').reduce((n, x) => n + Math.ceil((x.length || 1) / 58), 0))), placeholder: 'No encontrado. Búscalo en "Documento" o escríbelo aquí.',
+      oninput: e => { d.valor = e.target.value; d.manual = true; }
+    });
+    const otros = d.candidatos.filter(x => x.valor !== d.valor);
+    return h('div', { className: 'caja campo' + (d.revisado ? ' revisado' : ''), 'data-campo': c.id },
+      h('div', { className: 'fila' }, h('h3', {}, c.titulo), h('span', { className: 'etq ' + etiqueta[0] }, etiqueta[1])),
+      area,
+      h('div', { className: 'fila' },
+        h('label', {}, h('input', { type: 'checkbox', checked: d.revisado, onchange: e => {
+          d.revisado = e.target.checked; e.target.closest('.campo').classList.toggle('revisado', d.revisado); contar();
+        } }), ' Revisado'),
+        d.pagina != null ? h('button', { className: 'ficha', onclick: () => irA(d.pagina, d.linea) }, 'Ver en ' + nombrePagina(paginas[d.pagina])) : null),
+      otros.length ? h('div', { className: 'fila', style: 'margin-top:8px' }, h('span', { className: 'suave' }, 'Otras coincidencias:'),
+        otros.map(x => h('button', { className: 'ficha', title: x.valor.slice(0, 500), onclick: () => {
+          Object.assign(d, { valor: x.valor, pagina: x.pagina, linea: x.linea, manual: true, revisado: false }); pintar();
+        } }, nombrePagina(paginas[x.pagina])))) : null);
+  })));
+}
+
+function vMateriales(v) {
+  const cols = [['item','Ítem','7%'],['descripcion','Descripción','38%'],['unidad','Unidad','10%'],['cantidad','Cantidad','10%'],['pu','P. unitario','11%'],['total','Total','12%']];
+  const pie = h('p');
+  const estadoFila = (tr, m) => {
+    const q = numero(m.cantidad), u = numero(m.pu), t = numero(m.total);
+    const mal = q != null && u != null && t != null && !cuadra(q, u, t);
+    tr.classList.toggle('revisar', mal);
+    tr.title = mal ? `Cantidad × precio = ${dinero(q * u)}, no coincide con el total` : '';
+  };
+  const totales = () => {
+    const s = sumaMateriales(), ref = numero(campos.monto.valor);
+    pie.textContent = !s ? 'No se detectaron importes por material. Muchas bases solo publican el monto total.'
+      : `Suma de totales: ${dinero(s)}` + (ref != null ? `  |  Monto total detectado: ${dinero(ref)}  |  Diferencia: ${dinero(s - ref)}` : '');
+  };
+  const filas = materiales.map(m => {
+    const tr = h('tr');
+    cols.forEach(([k, titulo]) => tr.append(h('td', {}, h('input', {
+      value: m[k], 'aria-label': titulo, oninput: e => { m[k] = e.target.value; m.manual = true; estadoFila(tr, m); totales(); }
+    }))));
+    tr.append(
+      h('td', {}, m.pagina != null ? h('button', { className: 'ficha', onclick: () => irA(m.pagina, m.linea) }, nombrePagina(paginas[m.pagina])) : ''),
+      h('td', {}, h('button', { className: 'ficha', title: 'Quitar fila', onclick: () => { materiales.splice(materiales.indexOf(m), 1); pintar(); } }, '✕')));
+    estadoFila(tr, m);
+    return tr;
+  });
+  totales();
+  v.append(h('div', { className: 'caja' },
+    h('p', { className: 'suave' }, 'Edita cualquier celda. Las filas en naranja no cuadran (cantidad × precio). Una tabla repetida en varias partes de las bases puede aparecer más de una vez.'),
+    h('div', { className: 'tabla' }, h('table', { style: 'min-width:850px' },
+      h('thead', {}, h('tr', {}, cols.map(c => h('th', { style: 'width:' + c[2] }, c[1])), h('th', {}, 'Origen'), h('th'))),
+      h('tbody', {}, filas))),
+    pie,
+    h('button', { onclick: () => { materiales.push({ item:'', descripcion:'', unidad:'', cantidad:'', pu:'', total:'', pagina:null, manual:true }); pintar(); } }, 'Agregar fila')));
+}
+
+function vDocumento(v) {
+  const p = paginas[actual], turno = ++dibujo;
+  const lienzo = h('div', { className: 'lienzo' });
+  const cajaTexto = h('div', { className: 'texto' });
+  const marcos = [], renglones = [];
+  const frase = h('input', { placeholder: 'Frase que anuncia este dato', style: 'flex:1;min-width:180px' });
+  const recordar = h('input', { type: 'checkbox' });
+  const aviso = h('div', { className: 'suave', role: 'status' });
+  const destino = h('select', {}, CAMPOS.map(c => h('option', { value: c.id }, c.titulo)));
+  const elegidas = () => [...seleccion].sort((a, b) => a - b).map(i => p.lineas[i]);
+  const refrescar = () => {
+    marcos.forEach((m, i) => m.classList.toggle('sel', seleccion.has(i)));
+    renglones.forEach((r, i) => r.classList.toggle('sel', seleccion.has(i)));
+    const e = elegidas()[0];
+    frase.value = e ? e.texto.split(':')[0].replace(/^[\s\d.)\-•]+/, '').split(/\s+/).slice(0, 6).join(' ') : '';
+  };
+  const alternar = i => { seleccion.has(i) ? seleccion.delete(i) : seleccion.add(i); aviso.textContent = ''; refrescar(); };
+  p.lineas.forEach((l, i) => {
+    marcos.push(h('div', { className: 'marco', title: l.texto, onclick: () => alternar(i),
+      style: `left:${l.x0 / p.ancho * 100}%;top:${l.y0 / p.alto * 100}%;width:${(l.x1 - l.x0) / p.ancho * 100}%;height:${(l.y1 - l.y0) / p.alto * 100}%` }));
+    renglones.push(h('div', { onclick: () => alternar(i) }, l.texto));
+  });
+  cajaTexto.append(...(renglones.length ? renglones : [h('div', {}, 'No se reconoció texto en esta página.')]));
+  const hoja = h('div', { className: 'caja hoja' }, lienzo);
+
+  const mover = n => { actual = n; seleccion.clear(); pintar(); };
+  v.append(
+    h('div', { className: 'fila', style: 'margin-bottom:10px' },
+      h('button', { disabled: actual === 0, onclick: () => mover(actual - 1) }, '← Anterior'),
+      h('select', { 'aria-label': 'Página', onchange: e => mover(Number(e.target.value)) },
+        paginas.map((q, i) => h('option', { value: i, selected: i === actual }, `${nombrePagina(q)}${q.metodo === 'ocr' ? ' (OCR)' : ''}`))),
+      h('button', { disabled: actual === paginas.length - 1, onclick: () => mover(actual + 1) }, 'Siguiente →'),
+      h('span', { className: 'suave' }, p.metodo === 'ocr' ? `Leída con OCR, calidad ${p.calidad}%` : 'Texto del PDF')),
+    h('div', { className: 'visor' }, hoja,
+      h('div', { className: 'caja' },
+        h('p', { className: 'suave' }, 'Haz clic en las líneas (en la imagen o en el texto) y asígnalas.'),
+        cajaTexto,
+        h('div', { className: 'fila', style: 'margin-top:10px' }, destino,
+          h('button', { className: 'principal', onclick: () => {
+            const e = elegidas();
+            if (!e.length) { aviso.textContent = 'Primero selecciona al menos una línea.'; return; }
+            Object.assign(campos[destino.value], { valor: e.map(l => l.texto).join('\n'), pagina: actual, linea: Math.min(...seleccion), manual: true, revisado: false });
+            let msg = 'Dato asignado a "' + destino.selectedOptions[0].textContent + '".';
+            const k = norm(frase.value.trim());
+            if (recordar.checked && k.length > 2) {
+              reglas[destino.value] = [k, ...reglas[destino.value].filter(x => norm(x) !== k)];
+              msg += guardarReglas() ? ' Frase aprendida.' : ' La frase se usará solo en esta sesión.';
+            }
+            aviso.textContent = msg;
+          } }, 'Asignar dato')),
+        h('div', { className: 'fila', style: 'margin-top:8px' }, h('label', {}, recordar, ' Recordar esta frase:'), frase),
+        h('div', { className: 'fila', style: 'margin-top:8px' },
+          h('button', { onclick: () => {
+            const e = elegidas();
+            if (!e.length) { aviso.textContent = 'Primero selecciona al menos una línea.'; return; }
+            [...seleccion].forEach(i => {
+              const f = leerFila(p.lineas[i].texto, true) || { item:'', descripcion: p.lineas[i].texto, unidad:'', cantidad:'', pu:'', total:'' };
+              materiales.push({ ...f, pagina: actual, linea: i, manual: true });
+            });
+            pintar();
+          } }, 'Agregar como material')),
+        aviso)));
+  refrescar();
+  dibujarPagina(p, 1300).then(c => {
+    if (turno !== dibujo) return;
+    lienzo.append(c, ...marcos);
+    const primero = marcos[Math.min(...seleccion)];
+    if (primero) hoja.scrollTop = Math.max(0, primero.offsetTop - 120);
+    const r = renglones[Math.min(...seleccion)];
+    if (r) cajaTexto.scrollTop = Math.max(0, r.offsetTop - cajaTexto.offsetTop - 80);
+  }).catch(() => lienzo.append(h('p', { className: 'caja' }, 'No se pudo dibujar la página.')));
+}
+
+function vBuscar(v) {
+  const salida = h('div');
+  const buscar = () => {
+    salida.replaceChildren();
+    const terminos = norm(consulta).split(/\s+/).filter(x => x.length > 1);
+    if (!terminos.length) return;
+    const hallados = [];
+    paginas.forEach((p, ip) => p.lineas.forEach((l, il) => {
+      // Todas las palabras deben aparecer en la línea o en la siguiente
+      const propia = norm(l.texto), junto = propia + ' ' + norm(p.lineas[il + 1]?.texto || '');
+      if (terminos.every(t => junto.includes(t)) && terminos.some(t => propia.includes(t))) hallados.push({ p, ip, il });
+    }));
+    salida.append(h('p', { className: 'suave' }, `${hallados.length} resultado(s)` + (hallados.length > 200 ? ', se muestran 200' : '')));
+    hallados.slice(0, 200).forEach(({ p, ip, il }) => {
+      const texto = p.lineas.slice(il, il + 2).map(l => l.texto.normalize('NFC')).join(' ');
+      const n = norm(texto), marcas = new Array(texto.length).fill(false);
+      terminos.forEach(t => { for (let i = n.indexOf(t); i >= 0; i = n.indexOf(t, i + 1)) marcas.fill(true, i, i + t.length); });
+      const trozos = h('div');
+      for (let i = 0; i < texto.length;) {
+        let j = i; while (j < texto.length && marcas[j] === marcas[i]) j++;
+        trozos.append(marcas[i] ? h('mark', {}, texto.slice(i, j)) : texto.slice(i, j)); i = j;
+      }
+      salida.append(h('div', { className: 'caja resultado', tabIndex: 0, onclick: () => irA(ip, il), onkeydown: e => { if (e.key === 'Enter') irA(ip, il); } },
+        h('b', { className: 'suave' }, nombrePagina(p)), trozos));
+    });
+  };
+  const campo = h('input', { type: 'search', value: consulta, placeholder: 'Busca en todo el documento: tela, penalidad, almacén…', style: 'width:100%;font-size:1.05rem',
+    oninput: e => { consulta = e.target.value; buscar(); } });
+  v.append(campo, salida); buscar(); campo.focus();
+}
+
+function descargar(nombre, texto) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([texto], { type: 'application/json' })), download: nombre });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function vEntrenar(v) {
+  const aviso = h('span', { className: 'suave', role: 'status' });
+  const areas = {};
+  const aplicar = () => {
+    CAMPOS.forEach(c => { reglas[c.id] = areas[c.id].value.split('\n').map(x => x.trim()).filter(Boolean); });
+    const ok = guardarReglas(); extraer();
+    aviso.textContent = (ok ? 'Reglas guardadas' : 'Reglas aplicadas solo en esta sesión') + ' y datos extraídos de nuevo. Lo editado o revisado no se cambió.';
+  };
+  const importar = h('input', { type: 'file', accept: '.json', hidden: true, onchange: async e => {
+    try {
+      const g = JSON.parse(await e.target.files[0].text());
+      let n = 0;
+      CAMPOS.forEach(c => { if (Array.isArray(g[c.id])) { reglas[c.id] = g[c.id].filter(x => typeof x === 'string'); n++; } });
+      if (!n) throw new Error();
+      guardarReglas(); extraer(); pintar();
+    } catch (err) { aviso.textContent = 'Ese archivo no contiene reglas válidas.'; }
+  } });
+  v.append(
+    h('div', { className: 'caja' },
+      h('p', {}, 'Cada línea es una frase que anuncia un dato en las bases. Las de arriba tienen más peso.'),
+      h('div', { className: 'fila' },
+        h('button', { className: 'principal', onclick: aplicar }, 'Guardar y volver a extraer'),
+        h('button', { onclick: () => descargar('reglas-licitaciones.json', JSON.stringify(reglas, null, 2)) }, 'Exportar reglas'),
+        h('button', { onclick: () => importar.click() }, 'Importar reglas'),
+        h('button', { onclick: () => { if (confirm('¿Borrar lo aprendido y volver a las reglas originales?')) { reglas = reglasBase(); guardarReglas(); extraer(); pintar(); } } }, 'Restaurar originales'),
+        importar, aviso)),
+    h('div', { className: 'reglas' }, CAMPOS.map(c => {
+      areas[c.id] = h('textarea', { rows: 6, value: reglas[c.id].join('\n'), 'aria-label': c.titulo });
+      return h('div', { className: 'caja', style: 'margin:0' }, h('b', {}, c.titulo), areas[c.id]);
+    })));
+}
+
+/* =============== Excel =============== */
+async function exportarExcel() {
+  try {
+    if (!window.XLSX) await cargarScript(LIB.xlsx);
+    const libro = XLSX.utils.book_new();
+    const hoja = (nombre, filas, anchos) => {
+      const s = XLSX.utils.aoa_to_sheet(filas);
+      s['!cols'] = anchos.map(wch => ({ wch }));
+      s['!autofilter'] = { ref: s['!ref'] };
+      XLSX.utils.book_append_sheet(libro, s, nombre);
+    };
+    const origen = i => i == null ? '' : `${paginas[i].archivo} p. ${paginas[i].num}`;
+    hoja('Resumen', [['Dato','Valor','Origen','Revisado'], ...CAMPOS.map(c => {
+      const d = campos[c.id];
+      return [c.titulo, d.valor.slice(0, 32000) || 'No encontrado', origen(d.pagina), d.revisado ? 'Sí' : 'No'];
+    })], [28, 90, 28, 10]);
+    const celda = x => { const n = numero(x); return n != null && /^[\d.,\s]+$/.test(x) ? n : x; };
+    hoja('Materiales', [['Ítem','Descripción','Unidad','Cantidad','P. unitario','Total','Origen'],
+      ...materiales.map(m => [m.item, m.descripcion, m.unidad, celda(m.cantidad), celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 60, 12, 12, 14, 14, 28]);
+    XLSX.writeFile(libro, 'licitacion.xlsx');
+  } catch (err) { alert('No se pudo crear el Excel: ' + err.message); }
+}
+
+/* =============== Eventos =============== */
+function elegir(lista) {
+  archivos = [...lista].filter(f => /\.(pdf|jpe?g|png|webp)$/i.test(f.name));
+  $('lista').textContent = archivos.length ? archivos.map(f => `${f.name} (${(f.size / 1048576).toFixed(1)} MB)`).join(', ') : 'Elige archivos PDF, JPG o PNG.';
+  $('btnLeer').disabled = !archivos.length;
+  $('estado').textContent = '';
+}
+$('archivos').onchange = e => elegir(e.target.files);
+['dragover','dragleave','drop'].forEach(t => $('zona').addEventListener(t, e => {
+  e.preventDefault(); $('zona').classList.toggle('activa', t === 'dragover');
+  if (t === 'drop' && !$('btnCancelar').hidden) return;
+  if (t === 'drop') elegir(e.dataTransfer.files);
+}));
+$('btnLeer').onclick = leerDocumentos;
+$('btnCancelar').onclick = () => { cancelado = true; $('estado').textContent = 'Cancelando al terminar la página actual…'; };
+$('btnExcel').onclick = exportarExcel;
+$('btnNuevo').onclick = () => {
+  if (!confirm('Se perderán los datos de este análisis que no hayas descargado. ¿Continuar?')) return;
+  paginas = []; campos = {}; materiales = []; consulta = ''; dibujo++;
+  elegir([]); $('archivos').value = '';
+  $('panel').hidden = true; $('inicio').hidden = false; $('btnExcel').hidden = $('btnNuevo').hidden = true;
+};
+window.addEventListener('beforeunload', e => { if (paginas.length) e.preventDefault(); });
+</script>
+</body>
+</html>

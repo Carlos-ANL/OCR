@@ -144,6 +144,23 @@ body{font-size:15.5px;line-height:1.45}
 .sec-ficha p{margin:0 0 8px}.sec-ficha ul{margin:0 0 8px;padding-left:20px}.sec-ficha li{margin-bottom:3px}
 .kv{max-width:620px}
 @media(max-width:760px){.fb-cab{flex-wrap:wrap}.fb-cab .acc{margin-left:0}.sec-ficha.anid{margin-left:18px}.sec-ficha>div{padding-left:0}}
+
+.caracs{padding:6px 18px 14px;display:grid;gap:8px}
+.carac{border:1px solid var(--linea);border-radius:10px;background:#fff}
+.carac>summary{cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 14px;list-style:none}
+.carac>summary::-webkit-details-marker{display:none}
+.carac>summary::after{content:"";margin-left:auto;flex:none;width:8px;height:8px;border-right:2px solid var(--suave);border-bottom:2px solid var(--suave);transform:rotate(45deg);transition:transform .15s}
+.carac[open]>summary{border-bottom:1px solid var(--linea);background:#fafcfb;border-radius:10px 10px 0 0}
+.carac[open]>summary::after{transform:rotate(-135deg)}
+.carac .fb-n{width:32px;height:32px;font-size:.88rem}
+.carac-t{font-weight:600}.carac-t small{display:block;font-weight:400;color:var(--suave);font-size:.8rem;font-family:var(--mono)}
+.carac-cuerpo{padding:4px 16px 14px}
+.carac-cuerpo h4{margin:16px 0 6px;font-size:.92rem;color:var(--marca)}
+.carac-cuerpo p{margin:0 0 8px;line-height:1.6;max-width:80ch}
+.carac-cuerpo ul{margin:0 0 8px;padding-left:20px}.carac-cuerpo li{margin-bottom:3px}
+.carac-cuerpo .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;align-items:start;max-width:none;margin:10px 0 4px}
+.carac-cuerpo .kv .par,.carac-cuerpo .kv .par:first-child{display:block;border:1px solid var(--linea);border-radius:8px;padding:8px 12px;background:#f6f9f8}
+.carac-cuerpo .kv dt{font-size:.76rem}.carac-cuerpo .kv dd{font-weight:500;margin-top:1px}
 </style>
 </head>
 <body>
@@ -1024,9 +1041,8 @@ function fila(c, editando = false) {
 
 const idFicha = m => 'ficha-' + m.item + '-' + m.codigo;
 function fichaItem(m) {
-  if (!m.detalle || !m.detalle.length) return null;
-  return h('button', { className: 'enlace', onclick: () => document.getElementById(idFicha(m))?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
-    m.cubso ? 'CUBSO ' + m.cubso + ': ver ficha completa' : 'Ver ficha completa');
+  if (!m.detalle || !m.detalle.length || !caracteristicas(m.detalle).length) return null;
+  return h('button', { className: 'enlace', onclick: () => { const d = document.getElementById(idFicha(m)); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, 'Ver características técnicas');
 }
 
 // ---- Ficha de cada bien: el texto largo del requerimiento ordenado por apartados ----
@@ -1055,7 +1071,7 @@ function cuerpoFicha(lineas, kv) {
   });
   return out;
 }
-function fichaSecciones(det) {
+function fichaSecciones(det, todos) {
   const grupos = [{ titulo: 'Descripción del bien', nro: '', sub: false, lineas: [] }];
   det.forEach(l => {
     const m = l.t.match(/^(\d{1,2}(?:\.\d{1,2})*\.?|[A-Z]\.(?:\d{1,2}\.?)?)\s*(?=\D)(\S.{2,80})$/);
@@ -1072,17 +1088,7 @@ function fichaSecciones(det) {
     }
     grupos[grupos.length - 1].lineas.push(l);
   });
-  return grupos.map(g => ({ ...g, cuerpo: cuerpoFicha(g.lineas, /especificaciones|caracteristicas/.test(norm(g.titulo))) })).filter(g => g.cuerpo.length);
-}
-function datosClave(secs) {
-  const d = secs.flatMap(s => s.cuerpo.filter(b => b.tipo === 'kv')).map(b => [b.k, b.v]);
-  const por = (re, etiqueta) => {
-    const s = secs.find(x => re.test(norm(x.titulo))), q = s && s.cuerpo.find(b => b.tipo === 'p');
-    if (q) d.push([etiqueta, q.t]);
-  };
-  por(/envase|embalaje/, 'Envase y embalaje'); por(/plazo de entrega/, 'Plazo de entrega'); por(/lugar de entrega/, 'Lugar de entrega');
-  por(/garantia comercial/, 'Garantía comercial'); por(/forma de pago/, 'Forma de pago'); por(/conformidad/, 'Conformidad');
-  return d;
+  return grupos.map(g => ({ ...g, cuerpo: cuerpoFicha(g.lineas, /especificaciones|caracteristicas/.test(norm(g.titulo))) })).filter(g => todos || g.cuerpo.length);
 }
 function pintarCuerpo(cuerpo) {
   const nodos = [];
@@ -1096,29 +1102,26 @@ function pintarCuerpo(cuerpo) {
   });
   return nodos;
 }
-function fichasBienes() {
-  const con = materiales.filter(m => m.detalle && m.detalle.length);
-  if (!con.length) return null;
-  const sec = h('section', { className: 'bloque', id: 'fichas' });
-  const todo = () => [...sec.querySelectorAll('details.sec-ficha')];
-  sec.append(h('h2', {}, 'Fichas de los bienes'),
-    h('div', { className: 'barra-fichas' },
-      h('span', { className: 'suave' }, 'Todo lo que el requerimiento dice de cada bien: especificaciones, envase, plazo, lugar, garantía y condiciones.'),
-      h('button', { className: 'ficha', onclick: e => { const abrir = todo().some(d => !d.open); todo().forEach(d => { d.open = abrir; }); e.target.textContent = abrir ? 'Contraer todo' : 'Expandir todo'; } }, 'Expandir todo')));
-  con.forEach(m => {
-    const secs = fichaSecciones(m.detalle), claves = datosClave(secs);
-    const abierta = g => /especificaciones|caracteristicas|envase|embalaje|rotulado/.test(norm(g.titulo));
-    sec.append(h('article', { className: 'ficha-bien', id: idFicha(m) },
-      h('div', { className: 'fb-cab' },
-        h('span', { className: 'fb-n' }, m.item),
-        h('div', {}, h('h3', {}, m.descripcion),
-          h('div', { className: 'suave' }, ['Código ' + m.codigo, m.cubso ? 'CUBSO ' + m.cubso : '', `${m.cantidad} ${m.unidad}`.trim()].filter(Boolean).join(', '))),
-        m.pagina != null ? h('button', { className: 'ficha acc', onclick: () => irA(m.pagina, m.linea) }, 'Ver en el documento') : null),
-      claves.length ? h('div', { className: 'hechos' }, claves.map(([k, v]) => h('div', {}, h('span', {}, k), h('b', { title: v }, v)))) : null,
-      secs.map(g => h('details', { className: 'sec-ficha' + (g.sub ? ' anid' : ''), open: abierta(g) },
-        h('summary', {}, h('span', { className: 'nro' }, g.nro), g.titulo), h('div', {}, pintarCuerpo(g.cuerpo))))));
+// Solo las características técnicas del bien: se descarta lo que ya aparece en otras secciones (plazo, lugar, pago, penalidades…)
+function caracteristicas(det) {
+  const ER = /especificaciones tecnicas|caracteristicas tecnicas/;
+  let dentro = false;
+  return fichaSecciones(det, true).filter((g, i) => {
+    if (i === 0 && !g.nro) return g.cuerpo.length > 0;   // texto previo del ítem, p. ej. "ITEM 000310: CEMENTO PORTLAND…"
+    if (ER.test(norm(g.titulo))) dentro = true;
+    else if (/^\d{1,2}$/.test(g.nro)) dentro = false;
+    return dentro && g.cuerpo.length && !g.cuerpo.every(b => b.tipo === 'p' && /^(no aplica|no se encuentra incluido)/i.test(b.t));
   });
-  return sec;
+}
+function caracteristicasBienes() {
+  const lista = materiales.map(m => [m, m.detalle && m.detalle.length ? caracteristicas(m.detalle) : []]).filter(([, g]) => g.length);
+  if (!lista.length) return [];
+  const redundante = g => /^(especificaciones tecnicas|caracteristicas tecnicas del bien)$/.test(norm(g.titulo)) || !g.nro && g.titulo === 'Descripción del bien';
+  return [h('div', { className: 'caracs' }, lista.map(([m, grupos]) =>
+    h('details', { className: 'carac', id: idFicha(m) },
+      h('summary', {}, h('span', { className: 'fb-n' }, m.item),
+        h('span', { className: 'carac-t' }, m.descripcion, h('small', {}, 'Características técnicas' + (m.cubso ? ', CUBSO ' + m.cubso : '')))),
+      h('div', { className: 'carac-cuerpo' }, grupos.map(g => h('section', {}, redundante(g) ? null : h('h4', {}, g.titulo), pintarCuerpo(g.cuerpo)))))))];
 }
 
 function portada() {
@@ -1234,7 +1237,7 @@ function vResumen(v) {
       flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))) : null);
   SECCIONES.forEach(([titulo, ids], n) => {
     const filas = ids.map(id => fila(CAMPO[id]));
-    if (n === 0) { informe.append(h('section', { className: 'bloque' }, h('h2', {}, `1. ${titulo}`), tablaBienes(), filas)); const fb = fichasBienes(); if (fb) informe.append(fb); }
+    if (n === 0) { informe.append(h('section', { className: 'bloque' }, h('h2', {}, `1. ${titulo}`), tablaBienes(), caracteristicasBienes(), materiales.some(m => m.detalle && m.detalle.length) ? [] : filas)); }
     else if (n === 1) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `2. ${titulo}`), bloqueUbicacion(), filas));
     else if (n < SECCIONES.length - 1) informe.append(h('section', { className: 'bloque' }, h('h2', {}, `${n + 1}. ${titulo}`), filas));
     else informe.append(h('details', { className: 'bloque' }, h('summary', {}, titulo), filas));
@@ -1398,9 +1401,9 @@ async function exportarExcel() {
     hoja('Bienes', [['N°','Código','CUBSO','Descripción del bien','Cantidad','Unidad','P. unitario','Total','Origen'],
       ...materiales.map(m => [m.item, m.codigo || '', m.cubso || '', m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 10, 20, 60, 12, 14, 14, 14, 28]);
     const cabFilas = [['Requerimiento', cab.nro], ['Empresa', cab.empresa], ['Área usuaria (centro de costo)', cab.centrodecosto], ['Unidad de negocio', cab.unnegocio], ['Almacén', cab.almacen], ['Da la conformidad', cab.areaConformidad], ['Preparó', cab.preparadapor], ['Revisó', cab.revisadapor], ['Aprobó', cab.aprobadapor], ['Prioridad', cab.prioridad], ['Estado', cab.estado], ['Fecha requerida', cab.fecharequerida], ['Total S/', cab.total], ['Comentarios', cab.comentarios]].filter(x => x[1] != null && x[1] !== '');
-    const fichas = materiales.flatMap(m => (m.detalle && m.detalle.length ? fichaSecciones(m.detalle) : []).flatMap(g =>
-      g.cuerpo.map(b => [m.item, m.descripcion, [g.nro, g.titulo].filter(Boolean).join(' '), b.tipo === 'kv' ? b.k + ': ' + b.v : b.t])));
-    if (fichas.length) hoja('Fichas', [['N°', 'Bien', 'Apartado', 'Contenido'], ...fichas], [6, 28, 36, 110]);
+    const fichas = materiales.flatMap(m => (m.detalle && m.detalle.length ? caracteristicas(m.detalle) : []).flatMap(g =>
+      g.cuerpo.map(b => [m.item, m.descripcion, g.nro ? g.titulo : '', b.tipo === 'kv' ? b.k + ': ' + b.v : b.t])));
+    if (fichas.length) hoja('Características', [['N°', 'Bien', 'Apartado', 'Contenido'], ...fichas], [6, 28, 30, 110]);
     if (cabFilas.length) hoja('Requerimiento', [['Dato', 'Valor'], ...cabFilas], [32, 80]);
     const filas = [['Sección','Dato','Valor','Origen','Revisado']];
     SECCIONES.forEach(([titulo, ids]) => {

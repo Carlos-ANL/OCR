@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lector de Licitaciones</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-:root{--fondo:#eef1f5;--caja:#fff;--texto:#182230;--suave:#5f6b7a;--linea:#d9dee6;--marca:#0f4c81;--marca2:#e8f1fa;--ok:#18794e;--aviso:#a15c00;--mal:#b42318}
+:root{--fondo:#f2f5f4;--caja:#fff;--texto:#14262b;--suave:#5a6b70;--linea:#dbe3e2;--marca:#0b4f5c;--marca2:#e2f0ef;--acento:#c8791a;--ok:#18794e;--aviso:#a15c00;--mal:#b42318;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto);font-size:15px}
+body{margin:0;font-family:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto);font-size:15px}
 header{background:var(--marca);color:#fff;padding:14px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 header h1{margin:0;font-size:1.25rem;flex:1}
 header button{color:var(--texto)}
@@ -88,6 +89,37 @@ mark{background:#ffe066}
 [hidden]{display:none!important}
 .error{color:var(--mal)}
 @media(max-width:800px){.visor{grid-template-columns:1fr}}
+
+header{position:sticky;top:0;z-index:5;padding:10px 20px;border-bottom:3px solid var(--acento)}
+header h1{font-weight:600;letter-spacing:.2px}
+nav{gap:2px;border-bottom:1px solid var(--linea)}
+nav button{border-radius:0;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--suave);font-weight:500}
+nav button.activo{background:none;color:var(--marca);border-bottom-color:var(--marca)}
+.informe{max-width:980px}
+.portada{border-left:0;border-top:4px solid var(--marca);padding:18px 22px}
+.portada h2{font-size:1.6rem;font-weight:600;letter-spacing:-.2px}
+.portada p{margin:4px 0 0;max-width:70ch}
+.cifras{display:flex;gap:34px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--linea)}
+.cifras div{display:flex;flex-direction:column-reverse;gap:2px}
+.cifras b{font:500 1.35rem var(--mono)}.cifras span{font-size:.8rem;color:var(--suave)}
+.bloque>h2{background:#fff;color:var(--marca);border-bottom:1px solid var(--linea);border-left:5px solid var(--marca);font-size:1.02rem;padding:12px 18px}
+.bloque>summary{background:#fff;color:var(--marca);border-left:5px solid var(--linea)}
+.area{display:grid;grid-template-columns:1.1fr 1fr}
+.area>div{padding:16px 18px;min-width:0}.area>div+div{border-left:1px solid var(--linea);background:#fafcfb}
+.area-nombre{width:100%;font:600 1.35rem/1.25 "IBM Plex Sans",sans-serif;border:0;border-bottom:1px dashed var(--linea);border-radius:0;padding:4px 0 6px;margin:2px 0 12px;color:var(--marca);background:transparent}
+.area-nombre{resize:none;overflow:hidden;field-sizing:content}.area-nombre:focus{outline:0;border-bottom-color:var(--marca)}
+dl{margin:0}.par{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--linea)}
+.par:first-child{border-top:0}.par dt{color:var(--suave);font-size:.86rem}.par dd{margin:0;overflow-wrap:anywhere}
+.par dd .suave{display:block;font-size:.78rem}
+thead th{position:sticky;top:0;background:var(--marca2);white-space:nowrap}
+th.num,td input.num{text-align:right}
+td input.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+tbody tr:hover td{background:#f7faf9}
+tr.revisar td{background:#fff4e0}tr.revisar td:first-child{box-shadow:inset 4px 0 var(--acento)}
+.ficha-item{margin-top:4px;font-size:.82rem}.ficha-item summary{cursor:pointer;color:var(--marca);font-family:var(--mono);font-size:.78rem}
+.ficha-item pre{margin:6px 0 2px;white-space:pre-wrap;font:.78rem/1.45 var(--mono);background:#f6f9f8;border:1px solid var(--linea);border-radius:6px;padding:8px 10px;max-height:240px;overflow:auto}
+.dato h3{font-weight:500}
+@media(max-width:760px){.area{grid-template-columns:1fr}.area>div+div{border-left:0;border-top:1px solid var(--linea)}.par{grid-template-columns:1fr;gap:0}}
 </style>
 </head>
 <body>
@@ -215,7 +247,7 @@ const CLAVE_LUGARES = 'lector-licitaciones-lugares-v1';
 
 /* =============== Estado =============== */
 let reglas = cargarReglas();
-let archivos = [], paginas = [], campos = {}, materiales = [], ubic = {};
+let archivos = [], paginas = [], campos = {}, materiales = [], ubic = {}, cab = {};
 let pestana = 'resumen', actual = 0, seleccion = new Set(), consulta = '';
 let cancelado = false, pdfjs = null, ocrWorker = null, dibujo = 0, avanceBase = 0;
 
@@ -238,6 +270,7 @@ const RE_MONTO = /(?:S\s?\/\.?|US\s?\$|\$)\s?\d[\d.,' ]*\d|(?:S\s?\/\.?|US\s?\$|
 const RE_PLAZO = /\d+\s*\)?\s*d[ií]as?|\(\d+\)\s*d[ií]as?/i;
 const RE_LUGAR = /almac[eé]n|\bav\.|avenida|\bjr\.|jir[oó]n|\bcalle\b|distrito|sede|local/i;
 function numero(s) {
+  if (typeof s === 'number') return s;
   let t = String(s == null ? '' : s).replace(/[^\d.,]/g, '').replace(/^[.,]+|[.,]+$/g, '');
   if (!t) return null;
   const m = t.match(/[.,](\d+)$/);
@@ -412,7 +445,7 @@ async function ocr(p) {
 
 async function leerDocumentos() {
   cancelado = false;
-  paginas = []; campos = {}; materiales = []; ubic = {};
+  paginas = []; campos = {}; materiales = []; ubic = {}; cab = {};
   $('btnLeer').disabled = true; $('btnCancelar').hidden = false; $('avance').hidden = false;
   $('estado').className = '';
   const forzar = $('forzar').checked;
@@ -458,7 +491,7 @@ async function leerDocumentos() {
       paginas.push(p);
     }
     $('estado').textContent = '';
-    extraerMateriales(); extraer();
+    extraerMateriales(); extraerCabecera(); extraer();
     actual = 0; pestana = 'resumen'; seleccion.clear();
     $('inicio').hidden = true; $('panel').hidden = false;
     $('btnExcel').hidden = $('btnNuevo').hidden = false;
@@ -772,15 +805,90 @@ function leerFila(texto, enTabla) {
   return { item, descripcion, unidad, cantidad, pu, total };
 }
 
+
+/* ---- Requerimientos de ERP (SEDAPAR y similares): Item, Código, Descripción, F.F., Activ., Und, Cantidad, Precio, Total+C.Costo, Cuenta ---- */
+const UND_ERP = { BOL:'Bolsa', BL:'Bolsa', UND:'Unidad', UN:'Unidad', KG:'Kilogramo', M:'Metro', ML:'Metro', MT:'Metro', GL:'Galón', GLN:'Galón', LT:'Litro', PZA:'Pieza', JGO:'Juego', CJ:'Caja', RLL:'Rollo', PAR:'Par', M2:'m²', M3:'m³', BLD:'Balde', CIL:'Cilindro', PLG:'Plancha' };
+// El ERP imprime el Total y el Centro de costo (4 dígitos) pegados: 813.560466 = 813.56 + 0466.
+// Se separan probando qué corte hace que cantidad × precio = total.
+function leerFilaERP(texto) {
+  const t = texto.replace(/[|[\]_]+/g, ' ').trim().split(/\s+/);
+  if (t.length < 8 || !/^\d{1,3}$/.test(t[0]) || !/^\d{4,7}$/.test(t[1])) return null;
+  const x = t.slice(2), num = /^\d+[.,]\d+$/;
+  let cuenta = '';
+  if (/^\d{6}$/.test(x[x.length - 1]) && num.test(x[x.length - 2] || '')) cuenta = x.pop();
+  const pegado = (x.pop() || '').replace(',', '.'), pu = (x.pop() || '').replace(',', '.'), q = (x.pop() || '').replace(',', '.');
+  let und = x.pop() || '';
+  if (!num.test(pegado) || !num.test(pu) || !/^\d+\.\d{1,3}$/.test(q) || !/^[A-Za-z0ÁÉÍÓÚ]{1,5}\.?$/.test(und)) return null;
+  und = und.replace(/0/g, 'O').replace(/\.$/, '').toUpperCase();
+  if (x.length >= 3 && /^\d{3}$/.test(x[x.length - 2]) && /^[\dOo]{4}$/.test(x[x.length - 1])) x.splice(-2);
+  const cant = Number(q), precio = Number(pu), [ent, dec] = pegado.split('.');
+  let total = null, ccosto = '';
+  for (const k of [Math.max(0, dec.length - 4), 2, 3, 1, 0, 4]) {
+    if (dec.length < k) continue;
+    const c = Number(ent + (k ? '.' + dec.slice(0, k) : '')), resto = dec.slice(k);
+    if (resto.length <= 4 && cuadra(cant, precio, c)) { total = c; ccosto = resto; break; }
+  }
+  const dudoso = total == null;
+  if (dudoso) { const k = Math.max(2, dec.length - 4); total = Number(ent + '.' + dec.slice(0, k)); ccosto = dec.slice(k); }
+  const descripcion = x.join(' ');
+  if (!/[a-záéíóúñ]{3}/i.test(descripcion)) return null;
+  return { item: t[0], codigo: t[1], descripcion, unidad: UND_ERP[und] || und, cantidad: cant, pu: precio, total, ccosto, cuenta, erp: true, dudoso };
+}
+
+// Cabecera del requerimiento: área usuaria (centro de costo), solicitante, revisor, aprobador…
+const ETIQ = ['Clasificaci[oó]n','Centro de Costo','Preparada por','Revisada por','Aprobada por','Almac[eé]n','Prioridad','Fecha Requerida','Proyecto','Activo','Estado','Un\\.? ?Negocio','P[aá]gina','Fecha'];
+function extraerCabecera() {
+  cab = {};
+  const p = paginas.find(q => q.lineas.length);
+  if (!p) return;
+  const fin = p.lineas.findIndex(l => /descripcion/.test(norm(l.texto)) && /cant/.test(norm(l.texto)));
+  const re = new RegExp('(?<![\\p{L}])(' + ETIQ.join('|') + ')(?![\\p{L}])[ \\t]*:?', 'giu');
+  p.lineas.slice(0, fin > 0 ? fin : 30).forEach(l => {
+    if (/^\s*comentarios/i.test(l.texto)) { cab.comentarios = l.texto.replace(/^\s*comentarios\s*:?/i, '').trim(); return; }
+    const t = l.texto.replace(/Dirigido a\s+(\S+)/i, (m, v) => { cab.dirigido = v; return ' '; });
+    const ms = [...t.matchAll(re)].filter(m => m[1] !== m[1].toLowerCase() && m[1] !== m[1].toUpperCase() && m[1][0] === m[1][0].toUpperCase());
+    const pre = (ms.length ? t.slice(0, ms[0].index) : t).trim();
+    if (!cab.empresa && /\bS\.?\s?A\.?(C\.?)?$/.test(pre)) cab.empresa = pre;
+    const nro = t.match(/Requerimiento\s*N\S*\s*[:.]?\s*(\d{6,12})/i);
+    if (nro) cab.nro = nro[1];
+    ms.forEach((m, i) => {
+      const clave = norm(m[1]).replace(/[^a-z]/g, ''), v = t.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : t.length).trim();
+      if (v && !cab[clave]) cab[clave] = v;
+    });
+  });
+  const todo = paginas.flatMap(q => q.lineas.map(l => l.texto)).join(' ');
+  const conf = todo.match(/conformidad ser[aá] emitida por (?:el|la)\s+(.+?)(?:\.|\s\d{1,2}\.\s)/i);
+  if (conf) cab.areaConformidad = conf[1].trim();
+  const sol = todo.match(/solicitado por (?:el|la)\s+(?:se[ñn]or(?:a)?\s+)?(\p{L}+)/iu);
+  if (sol) cab.solicitadoPor = sol[1];
+  const tot = todo.match(/TOTAL\s+S\/\.?\s*(\d[\d.,]*)/i);
+  if (tot) cab.total = numero(tot[1].replace(/[.,]$/, ''));
+  const ni = todo.match(/Total\s+Items\s+pedidos\s+(\d+)/i);
+  if (ni) cab.totalItems = Number(ni[1]);
+}
+
 function extraerMateriales() {
   const manuales = materiales.filter(m => m.manual);
   const vistos = new Map();
+  let bloque = null;
   paginas.forEach((p, ip) => {
-    let enTabla = false, fallos = 0, previa = null, lineaPrevia = null;
+    let enTabla = false, tras = false, fallos = 0, previa = null, lineaPrevia = null;
     p.lineas.forEach((l, il) => {
       const n = norm(l.texto);
-      if (/(descripcion|bien|detalle|denominacion|concepto|material)/.test(n) && /\bcant(idad|\.)?(?![a-z])/.test(n)) {
-        enTabla = true; fallos = 0; previa = null; return;
+      if (l.texto.length < 130 && ((/(descripcion|bien|detalle|denominacion|concepto|material)/.test(n) && /\bcant(idad|\.)?(?![a-z])/.test(n)) || (/contable|c\.?costo/.test(n) && /precio|total|cuenta/.test(n)))) {
+        enTabla = tras = true; fallos = 0; previa = null; return;
+      }
+      if (/^\s*total\s+items?\s+pedidos?/.test(n)) { bloque = null; enTabla = false; previa = null; return; }
+      const e = leerFilaERP(l.texto);
+      if (e) {
+        const clave = norm([e.item, e.codigo, e.descripcion].join('|'));
+        if (!vistos.has(clave)) vistos.set(clave, { ...e, pagina: ip, linea: il, detalle: [] });
+        bloque = vistos.get(clave); previa = null; enTabla = tras = true; return;
+      }
+      if (bloque) {
+        // Ficha técnica que el ERP imprime debajo de cada ítem (sin cabecera ni firmas de la hoja)
+        if (tras && !esRuido(l) && l.y0 / p.alto < 0.86 && !/^commodit|rechazo total|pueda afectar|^(preparad|revisad|aprobad)[oa] por/.test(n)) bloque.detalle.push(l.texto.trim());
+        return;
       }
       if (/^\s*(sub\s?total|total|monto total|son:)/.test(n) || (esTitulo(l.texto) && !/\d\s*$/.test(l.texto))) {
         enTabla = false; previa = null; return;
@@ -799,6 +907,7 @@ function extraerMateriales() {
       }
     });
   });
+  vistos.forEach(m => { if (m.detalle) m.cubso = (m.detalle.join(' ').match(/(?<!\d)(30\d{14})(?!\d)/) || [])[1] || ''; });
   materiales = [...vistos.values(), ...manuales];
 }
 
@@ -867,31 +976,76 @@ function fila(c, editando = false) {
   return nodo;
 }
 
+function fichaItem(m) {
+  if (!m.detalle || !m.detalle.length) return null;
+  return h('details', { className: 'ficha-item' },
+    h('summary', {}, m.cubso ? 'CUBSO ' + m.cubso : 'Ficha del ítem', ` (${m.detalle.length} líneas)`),
+    m.ccosto || m.cuenta ? h('div', { className: 'suave' }, `Centro de costo ${m.ccosto || '—'}, cuenta contable ${m.cuenta || '—'}`) : null,
+    h('pre', {}, m.detalle.join('\n')));
+}
+
+function portada() {
+  const total = cab.total != null ? cab.total : materiales.reduce((a, m) => a + (numero(m.total) || 0), 0);
+  const cifra = (t, v) => v ? h('div', {}, h('b', {}, v), h('span', {}, t)) : null;
+  const titulo = cab.nro ? 'Requerimiento ' + cab.nro : campos.objeto.valor || archivos.map(a => a.name).join(', ');
+  const sub = cab.nro ? cab.comentarios || campos.objeto.valor : [campos.entidad.valor, campos.proceso.valor].filter(Boolean).join(', ');
+  return h('div', { className: 'portada' }, h('h2', {}, titulo), sub ? h('p', { className: 'suave' }, sub) : null,
+    h('div', { className: 'cifras' },
+      cifra('Total S/', total ? dinero(total) : campos.monto.valor),
+      cifra('Ítems', String(cab.totalItems || materiales.length || '')),
+      cifra('Fecha requerida', (cab.fecharequerida || '').split(' ')[0]),
+      cifra('Páginas leídas', String(paginas.length))));
+}
+
+function bloqueArea() {
+  const sec = h('section', { className: 'bloque' }, h('h2', {}, 'Área usuaria y responsables'));
+  if (!cab.centrodecosto && !cab.preparadapor && !cab.areaConformidad) {
+    sec.append(h('p', { className: 'sub vacio' }, 'No se detectó la cabecera del requerimiento (centro de costo, solicitante, aprobador).'));
+    return sec;
+  }
+  const par = (t, v) => v ? h('div', { className: 'par' }, h('dt', {}, t), h('dd', {}, v)) : null;
+  const persona = (rol, v) => {
+    if (!v) return null;
+    const m = v.match(/^(\d{2}[-/]\d{2}[-/]\d{4})\s+(.*)$/);
+    return h('div', { className: 'par' }, h('dt', {}, rol), h('dd', {}, h('b', {}, m ? m[2] : v), m ? h('span', { className: 'suave' }, m[1]) : null));
+  };
+  sec.append(h('div', { className: 'area' },
+    h('div', {},
+      h('div', { className: 'suave' }, 'Centro de costo (área usuaria)'),
+      h('textarea', { className: 'area-nombre', rows: 2, value: cab.centrodecosto || cab.areaConformidad || '', 'aria-label': 'Nombre del área usuaria', oninput: e => { cab.centrodecosto = e.target.value; } }),
+      h('dl', {}, par('Empresa', cab.empresa), par('Unidad de negocio', cab.unnegocio), par('Almacén de destino', cab.almacen),
+        par('Da la conformidad', cab.areaConformidad), par('Solicitado por', cab.solicitadoPor))),
+    h('div', {},
+      h('dl', {}, persona('Preparó', cab.preparadapor), persona('Revisó', cab.revisadapor), persona('Aprobó', cab.aprobadapor),
+        par('Estado', cab.estado), par('Prioridad', cab.prioridad), par('Clasificación', cab.clasificacion)))));
+  return sec;
+}
+
 function tablaBienes() {
   const precios = materiales.some(m => m.pu || m.total);
-  const cols = [['item','N°','8%'],['descripcion','Descripción del bien','auto'],['cantidad','Cantidad','13%'],['unidad','Unidad','15%'],
-    ...(precios ? [['pu','P. unitario','13%'],['total','Total','13%']] : [])];
+  const cols = [['item','N°','6%'], ...(materiales.some(m => m.codigo) ? [['codigo','Código','9%']] : []), ['descripcion','Descripción del bien','auto'], ['cantidad','Cantidad','10%'], ['unidad','Unidad','11%'],
+    ...(precios ? [['pu','P. unitario','13%'],['total','Total','12%']] : [])];
   const pie = h('span', { className: 'suave' });
   const ajustar = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
   const estadoFila = (tr, m) => {
     const q = numero(m.cantidad), u = numero(m.pu), t = numero(m.total);
-    const mal = q != null && u != null && t != null && !cuadra(q, u, t);
+    const mal = m.dudoso || (q != null && u != null && t != null && !cuadra(q, u, t));
     tr.classList.toggle('revisar', mal);
-    tr.title = mal ? `Cantidad × precio = ${dinero(q * u)}, no coincide con el total` : '';
+    tr.title = mal ? m.dudoso ? 'Lectura dudosa: confirma cantidad, precio y total en el documento' : `Cantidad × precio = ${dinero(q * u)}, no coincide con el total` : '';
   };
   const totales = () => {
-    const s = materiales.reduce((a, m) => a + (numero(m.total) || 0), 0), ref = numero(campos.monto.valor);
-    pie.textContent = !s ? '' : `Suma: ${dinero(s)}` + (ref != null ? `  ·  Monto total: ${dinero(ref)}  ·  Diferencia: ${dinero(s - ref)}` : '');
+    const s = materiales.reduce((a, m) => a + (numero(m.total) || 0), 0), ref = cab.total != null ? cab.total : numero(campos.monto.valor);
+    pie.textContent = !s ? '' : `Suma: ${dinero(s)}` + (ref != null ? `  ·  Total del documento: ${dinero(ref)}  ·  Diferencia: ${dinero(s - ref)}` : '');
   };
   const areas = [];
   const filas = materiales.map(m => {
     const tr = h('tr');
     cols.forEach(([k, titulo]) => {
-      const e = h(k === 'descripcion' ? 'textarea' : 'input', { value: m[k], 'aria-label': titulo, oninput: ev => {
+      const e = h(k === 'descripcion' ? 'textarea' : 'input', { value: m[k], 'aria-label': titulo, className: ['cantidad','pu','total'].includes(k) ? 'num' : '', oninput: ev => {
         m[k] = ev.target.value; m.manual = true; estadoFila(tr, m); totales(); if (k === 'descripcion') ajustar(ev.target);
       } });
       if (k === 'descripcion') { e.rows = 1; areas.push(e); }
-      tr.append(h('td', { 'data-col': k, 'data-nombre': titulo }, e));
+      tr.append(h('td', { 'data-col': k, 'data-nombre': titulo }, e, k === 'descripcion' ? fichaItem(m) : null));
     });
     tr.append(h('td', { style: 'white-space:nowrap' },
       m.pagina != null ? h('button', { className: 'ficha', title: 'Ver en el documento', onclick: () => irA(m.pagina, m.linea) }, nombrePagina(paginas[m.pagina])) : null, ' ',
@@ -902,8 +1056,8 @@ function tablaBienes() {
   totales();
   requestAnimationFrame(() => areas.forEach(ajustar));
   return [
-    materiales.length ? h('div', { className: 'tabla' }, h('table', { className: 'bienes', style: `min-width:${precios ? 800 : 560}px` },
-      h('thead', {}, h('tr', {}, cols.map(c => h('th', { style: 'width:' + c[2] }, c[1])), h('th', { style: 'width:110px' }))),
+    materiales.length ? h('div', { className: 'tabla' }, h('table', { className: 'bienes', style: `min-width:${precios ? 900 : 620}px` },
+      h('thead', {}, h('tr', {}, cols.map(c => h('th', { style: 'width:' + c[2], className: ['cantidad','pu','total'].includes(c[0]) ? 'num' : '' }, c[1])), h('th', { style: 'width:110px' }))),
       h('tbody', {}, filas)))
       : h('p', { className: 'sub vacio' }, 'No se detectó una tabla de bienes. Agrégalos aquí o desde la pestaña Documento.'),
     h('div', { className: 'pie' },
@@ -938,9 +1092,7 @@ function bloqueUbicacion() {
 function vResumen(v) {
   const flojas = paginas.map((p, i) => [p, i]).filter(([p]) => p.metodo === 'ocr' && p.calidad < 70);
   const informe = h('div', { className: 'informe' },
-    h('div', { className: 'portada' },
-      h('h2', {}, campos.objeto.valor || archivos.map(a => a.name).join(', ')),
-      h('div', { className: 'suave' }, [campos.entidad.valor, campos.proceso.valor, campos.monto.valor, `${paginas.length} página(s) leídas`].filter(Boolean).join('  ·  '))),
+    portada(), bloqueArea(),
     flojas.length ? h('div', { className: 'caja' }, h('b', { className: 'media' }, 'Páginas con lectura dudosa, revísalas: '),
       flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))) : null);
   SECCIONES.forEach(([titulo, ids], n) => {
@@ -1105,9 +1257,11 @@ async function exportarExcel() {
       XLSX.utils.book_append_sheet(libro, s, nombre);
     };
     const origen = i => i == null ? '' : `${paginas[i].archivo} p. ${paginas[i].num}`;
-    const celda = x => { const n = numero(x); return n != null && /^[\d.,\s]+$/.test(x) ? n : x; };
-    hoja('Bienes', [['N°','Descripción del bien','Cantidad','Unidad','P. unitario','Total','Origen'],
-      ...materiales.map(m => [m.item, m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 60, 12, 14, 14, 14, 28]);
+    const celda = x => { if (typeof x === 'number') return x; const n = numero(x); return n != null && /^[\d.,\s]+$/.test(x) ? n : x; };
+    hoja('Bienes', [['N°','Código','CUBSO','Descripción del bien','Cantidad','Unidad','P. unitario','Total','C. costo','Cuenta contable','Origen'],
+      ...materiales.map(m => [m.item, m.codigo || '', m.cubso || '', m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), m.ccosto || '', m.cuenta || '', origen(m.pagina)])], [8, 10, 20, 60, 12, 14, 14, 14, 10, 14, 28]);
+    const cabFilas = [['Requerimiento', cab.nro], ['Empresa', cab.empresa], ['Área usuaria (centro de costo)', cab.centrodecosto], ['Unidad de negocio', cab.unnegocio], ['Almacén', cab.almacen], ['Da la conformidad', cab.areaConformidad], ['Preparó', cab.preparadapor], ['Revisó', cab.revisadapor], ['Aprobó', cab.aprobadapor], ['Prioridad', cab.prioridad], ['Estado', cab.estado], ['Fecha requerida', cab.fecharequerida], ['Total S/', cab.total], ['Comentarios', cab.comentarios]].filter(x => x[1] != null && x[1] !== '');
+    if (cabFilas.length) hoja('Requerimiento', [['Dato', 'Valor'], ...cabFilas], [32, 80]);
     const filas = [['Sección','Dato','Valor','Origen','Revisado']];
     SECCIONES.forEach(([titulo, ids]) => {
       if (ids.includes('lugar')) [['Departamento', ubic.dep], ['Provincia', ubic.prov], ['Distrito', ubic.dist]]
@@ -1140,7 +1294,7 @@ $('btnCancelar').onclick = () => { cancelado = true; $('estado').textContent = '
 $('btnExcel').onclick = exportarExcel;
 $('btnNuevo').onclick = () => {
   if (!confirm('Se perderán los datos de este análisis que no hayas descargado. ¿Continuar?')) return;
-  paginas = []; campos = {}; materiales = []; ubic = {}; consulta = ''; dibujo++;
+  paginas = []; campos = {}; materiales = []; ubic = {}; cab = {}; consulta = ''; dibujo++;
   elegir([]); $('archivos').value = '';
   $('panel').hidden = true; $('inicio').hidden = false; $('btnExcel').hidden = $('btnNuevo').hidden = true;
 };

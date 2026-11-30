@@ -311,7 +311,7 @@ function armarLineas(palabras) {
       texto: f.w.map(w => w.t).join(' '),
       x0: f.w[0].x0, x1: Math.max(...f.w.map(w => w.x1)),
       y0: Math.min(...f.w.map(w => w.y0)), y1: Math.max(...f.w.map(w => w.y1)),
-      conf: f.w.reduce((s, w) => s + (w.c ?? 100), 0) / f.w.length
+      conf: f.w.reduce((s, w) => s + (w.c ?? 100), 0) / f.w.length, w: f.w
     };
   });
 }
@@ -810,29 +810,37 @@ function leerFila(texto, enTabla) {
 const UND_ERP = { BOL:'Bolsa', BL:'Bolsa', UND:'Unidad', UN:'Unidad', KG:'Kilogramo', M:'Metro', ML:'Metro', MT:'Metro', GL:'Galón', GLN:'Galón', LT:'Litro', PZA:'Pieza', JGO:'Juego', CJ:'Caja', RLL:'Rollo', PAR:'Par', M2:'m²', M3:'m³', BLD:'Balde', CIL:'Cilindro', PLG:'Plancha' };
 // El ERP imprime el Total y el Centro de costo (4 dígitos) pegados: 813.560466 = 813.56 + 0466.
 // Se separan probando qué corte hace que cantidad × precio = total.
-function leerFilaERP(texto) {
+function leerFilaERP(texto, itemPrevio = '', cantCol = '') {
   const t = texto.replace(/[|[\]_]+/g, ' ').trim().split(/\s+/);
-  if (t.length < 8 || !/^\d{1,3}$/.test(t[0]) || !/^\d{4,7}$/.test(t[1])) return null;
-  const x = t.slice(2), num = /^\d+[.,]\d+$/;
-  let cuenta = '';
-  if (/^\d{6}$/.test(x[x.length - 1]) && num.test(x[x.length - 2] || '')) cuenta = x.pop();
-  const pegado = (x.pop() || '').replace(',', '.'), pu = (x.pop() || '').replace(',', '.'), q = (x.pop() || '').replace(',', '.');
-  let und = x.pop() || '';
-  if (!num.test(pegado) || !num.test(pu) || !/^\d+\.\d{1,3}$/.test(q) || !/^[A-Za-z0ÁÉÍÓÚ]{1,5}\.?$/.test(und)) return null;
-  und = und.replace(/0/g, 'O').replace(/\.$/, '').toUpperCase();
-  if (x.length >= 3 && /^\d{3}$/.test(x[x.length - 2]) && /^[\dOo]{4}$/.test(x[x.length - 1])) x.splice(-2);
-  const cant = Number(q), precio = Number(pu), [ent, dec] = pegado.split('.');
-  let total = null, ccosto = '';
-  for (const k of [Math.max(0, dec.length - 4), 2, 3, 1, 0, 4]) {
+  let item = '';
+  if (t.length > 1 && /^\d{1,3}$/.test(t[0]) && /^\d{4,7}$/.test(t[1])) item = t.shift();
+  else if (/^\d{5,7}$/.test(t[0] || '')) item = itemPrevio;
+  else return null;
+  const codigo = t.shift(), num = /^\d+[.,]\d+$/;
+  // La cantidad pedida es el primer número con 3 decimales (76.000, 30.000). La cuenta contable (603241) se ignora siempre.
+  let qi = cantCol ? t.findIndex((w, i) => i >= 1 && w === cantCol) : -1;
+  if (qi < 1) qi = t.findIndex((w, i) => i >= 1 && /^\d+[.,]\d{3}$/.test(w));
+  if (qi < 1) return null;
+  const antes = t.slice(0, qi), nums = t.slice(qi + 1).filter(w => num.test(w)).map(w => w.replace(',', '.'));
+  if (!nums.length) return null;
+  let und = '';
+  if (/^[A-Za-z0ÁÉÍÓÚ]{1,5}\.?$/.test(antes[antes.length - 1] || '')) und = antes.pop().replace(/0/g, 'O').replace(/\.$/, '').toUpperCase();
+  if (antes.length >= 3 && /^\d{3}$/.test(antes[antes.length - 2]) && /^[\dOo]{4}$/.test(antes[antes.length - 1])) antes.splice(-2);
+  const cant = Number(t[qi].replace(',', '.')), pegado = nums[nums.length - 1], [ent, dec] = pegado.split('.');
+  let precio = nums.length > 1 ? Number(nums[nums.length - 2]) : null, total = null, ccosto = '', dudoso = false;
+  // El ERP imprime Total y Centro de costo pegados (813.560466 = 813.56 + 0466): se prueba qué corte cuadra con cantidad × precio
+  if (precio != null) for (const k of [Math.max(0, dec.length - 4), 2, 3, 1, 0, 4]) {
     if (dec.length < k) continue;
-    const c = Number(ent + (k ? '.' + dec.slice(0, k) : '')), resto = dec.slice(k);
-    if (resto.length <= 4 && cuadra(cant, precio, c)) { total = c; ccosto = resto; break; }
+    if (dec.slice(k).length <= 4 && cuadra(cant, precio, Number(ent + (k ? '.' + dec.slice(0, k) : '')))) { total = Math.round(cant * precio * 100) / 100; ccosto = dec.slice(k); break; }
   }
-  const dudoso = total == null;
-  if (dudoso) { const k = Math.max(2, dec.length - 4); total = Number(ent + '.' + dec.slice(0, k)); ccosto = dec.slice(k); }
-  const descripcion = x.join(' ');
+  if (total == null) {
+    const k = Math.max(2, dec.length - 4);
+    total = Number(ent + '.' + dec.slice(0, k)); ccosto = dec.slice(k);
+    if (precio == null && cant) precio = Math.round(total / cant * 1e6) / 1e6; else dudoso = true;
+  }
+  const descripcion = antes.join(' ');
   if (!/[a-záéíóúñ]{3}/i.test(descripcion)) return null;
-  return { item: t[0], codigo: t[1], descripcion, unidad: UND_ERP[und] || und, cantidad: cant, pu: precio, total, ccosto, cuenta, erp: true, dudoso };
+  return { item, codigo, descripcion, unidad: UND_ERP[und] || und, cantidad: cant, pu: precio, total, ccosto, erp: true, dudoso };
 }
 
 // Cabecera del requerimiento: área usuaria (centro de costo), solicitante, revisor, aprobador…
@@ -872,14 +880,28 @@ function extraerMateriales() {
   const vistos = new Map();
   let bloque = null;
   paginas.forEach((p, ip) => {
-    let enTabla = false, tras = false, fallos = 0, previa = null, lineaPrevia = null;
+    let colCant = null, ultimoNum = '', enTabla = false, tras = false, fallos = 0, previa = null, lineaPrevia = null;
     p.lineas.forEach((l, il) => {
       const n = norm(l.texto);
-      if (l.texto.length < 130 && ((/(descripcion|bien|detalle|denominacion|concepto|material)/.test(n) && /\bcant(idad|\.)?(?![a-z])/.test(n)) || (/contable|c\.?costo/.test(n) && /precio|total|cuenta/.test(n)))) {
+      if (l.texto.length < 130 && ((/(descripcion|bien|detalle|denominacion|concepto|material)/.test(n) && /\bcant(idad|\.)?(?![a-z])/.test(n)))) {
+        const wc = (l.w || []).find(q => /^cantidad/.test(norm(q.t)));
+        if (wc) colCant = (wc.x0 + wc.x1) / 2;
         enTabla = tras = true; fallos = 0; previa = null; return;
       }
       if (/^\s*total\s+items?\s+pedidos?/.test(n)) { bloque = null; enTabla = false; previa = null; return; }
-      const e = leerFilaERP(l.texto);
+      if (/^\d{1,3}$/.test(l.texto.trim())) { ultimoNum = l.texto.trim(); return; }
+      // Número que cae bajo la columna "Cantidad pedida" (si ya se vio la cabecera)
+      let cantCol = '';
+      if (colCant != null && l.w) {
+        const cs = l.w.filter(q => /^\d+[.,]\d{1,3}$/.test(q.t)).sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - colCant) - Math.abs((b.x0 + b.x1) / 2 - colCant));
+        if (cs[0] && Math.abs((cs[0].x0 + cs[0].x1) / 2 - colCant) < p.ancho * 0.07) cantCol = cs[0].t.replace(',', '.');
+      }
+      let e = leerFilaERP(l.texto, ultimoNum, cantCol);
+      if (!e && /^\d{1,3}\s+\d{5,7}\s+\D/.test(l.texto.trim())) {
+        // Fila del ERP mal leída: se conserva con la cantidad de su columna y se marca para revisar
+        const tk = l.texto.trim().split(/\s+/), ni = tk.findIndex((w, i) => i > 1 && /\d/.test(w));
+        e = { item: tk[0], codigo: tk[1], descripcion: tk.slice(2, ni > 2 ? ni : undefined).join(' '), unidad: '', cantidad: cantCol ? Number(cantCol) : '', pu: '', total: '', erp: true, dudoso: true };
+      }
       if (e) {
         const clave = norm([e.item, e.codigo, e.descripcion].join('|'));
         if (!vistos.has(clave)) vistos.set(clave, { ...e, pagina: ip, linea: il, detalle: [] });
@@ -980,7 +1002,6 @@ function fichaItem(m) {
   if (!m.detalle || !m.detalle.length) return null;
   return h('details', { className: 'ficha-item' },
     h('summary', {}, m.cubso ? 'CUBSO ' + m.cubso : 'Ficha del ítem', ` (${m.detalle.length} líneas)`),
-    m.ccosto || m.cuenta ? h('div', { className: 'suave' }, `Centro de costo ${m.ccosto || '—'}, cuenta contable ${m.cuenta || '—'}`) : null,
     h('pre', {}, m.detalle.join('\n')));
 }
 
@@ -1041,7 +1062,7 @@ function tablaBienes() {
   const filas = materiales.map(m => {
     const tr = h('tr');
     cols.forEach(([k, titulo]) => {
-      const e = h(k === 'descripcion' ? 'textarea' : 'input', { value: m[k], 'aria-label': titulo, className: ['cantidad','pu','total'].includes(k) ? 'num' : '', oninput: ev => {
+      const e = h(k === 'descripcion' ? 'textarea' : 'input', { value: m[k] ?? '', 'aria-label': titulo, className: ['cantidad','pu','total'].includes(k) ? 'num' : '', oninput: ev => {
         m[k] = ev.target.value; m.manual = true; estadoFila(tr, m); totales(); if (k === 'descripcion') ajustar(ev.target);
       } });
       if (k === 'descripcion') { e.rows = 1; areas.push(e); }
@@ -1258,8 +1279,8 @@ async function exportarExcel() {
     };
     const origen = i => i == null ? '' : `${paginas[i].archivo} p. ${paginas[i].num}`;
     const celda = x => { if (typeof x === 'number') return x; const n = numero(x); return n != null && /^[\d.,\s]+$/.test(x) ? n : x; };
-    hoja('Bienes', [['N°','Código','CUBSO','Descripción del bien','Cantidad','Unidad','P. unitario','Total','C. costo','Cuenta contable','Origen'],
-      ...materiales.map(m => [m.item, m.codigo || '', m.cubso || '', m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), m.ccosto || '', m.cuenta || '', origen(m.pagina)])], [8, 10, 20, 60, 12, 14, 14, 14, 10, 14, 28]);
+    hoja('Bienes', [['N°','Código','CUBSO','Descripción del bien','Cantidad','Unidad','P. unitario','Total','Origen'],
+      ...materiales.map(m => [m.item, m.codigo || '', m.cubso || '', m.descripcion, celda(m.cantidad), m.unidad, celda(m.pu), celda(m.total), origen(m.pagina)])], [8, 10, 20, 60, 12, 14, 14, 14, 28]);
     const cabFilas = [['Requerimiento', cab.nro], ['Empresa', cab.empresa], ['Área usuaria (centro de costo)', cab.centrodecosto], ['Unidad de negocio', cab.unnegocio], ['Almacén', cab.almacen], ['Da la conformidad', cab.areaConformidad], ['Preparó', cab.preparadapor], ['Revisó', cab.revisadapor], ['Aprobó', cab.aprobadapor], ['Prioridad', cab.prioridad], ['Estado', cab.estado], ['Fecha requerida', cab.fecharequerida], ['Total S/', cab.total], ['Comentarios', cab.comentarios]].filter(x => x[1] != null && x[1] !== '');
     if (cabFilas.length) hoja('Requerimiento', [['Dato', 'Valor'], ...cabFilas], [32, 80]);
     const filas = [['Sección','Dato','Valor','Origen','Revisado']];

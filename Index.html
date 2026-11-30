@@ -108,27 +108,33 @@ const LIB = {
 };
 
 /* =============== Reglas de extracción (editables en la pestaña "Entrenar") =============== */
+// Los primeros 8 son los "Datos importantes"
 const CAMPOS = [
-  ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','entidad contratante','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
+  ['objeto','Objeto de la contratación','linea',['denominacion de la contratacion','objeto de la convocatoria','objeto de la contratacion','objeto']],
+  ['caracteristicas','Características técnicas','bloque',['caracteristicas tecnicas','especificaciones tecnicas generales','especificaciones tecnicas','descripcion de los bienes']],
+  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto']],
+  ['requisitos','Requisitos del proveedor','bloque',['requisitos del proveedor','requisitos del postor','perfil del proveedor','requisitos de calificacion','documentos para la admision de la oferta','documentos de presentacion obligatoria','habilitacion']],
+  ['lugar','Lugar de entrega o ejecución (dirección)','lugar',['lugar y plazo','lugar de entrega','lugar de ejecucion','punto de entrega','lugar de la prestacion','direccion de entrega']],
+  ['plazo','Plazo de entrega o ejecución','plazo',['lugar y plazo','plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion']],
+  ['pago','Forma y condiciones de pago','plazo',['forma y condiciones de pago','forma de pago','condiciones de pago','plazo de pago','plazo para el pago']],
+  ['fichas','Fichas técnicas, de calidad y documentos a entregar','menciones',['ficha tecnica','fichas tecnicas','ficha de calidad','ficha de producto','ficha del producto','certificado de calidad','certificado de analisis','certificado de garantia','carta de garantia','protocolo de analisis','protocolo de pruebas','hoja de seguridad','hoja msds','msds','registro sanitario']],
+  ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
   ['proceso','Procedimiento','linea',['nomenclatura','licitacion publica','adjudicacion simplificada','concurso publico','subasta inversa','comparacion de precios','contratacion directa']],
-  ['objeto','Objeto de la contratación','bloque',['objeto de la convocatoria','objeto de la contratacion','denominacion de la contratacion','objeto']],
   ['monto','Monto total / cuantía','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base']],
   ['experiencia','Experiencia del postor','bloque',['experiencia del postor en la especialidad','experiencia del postor','monto facturado acumulado','experiencia']],
   ['similares','Bienes similares','bloque',['se consideran bienes similares','bienes similares','similares a los siguientes']],
-  ['pago','Plazo y forma de pago','plazo',['forma de pago','plazo de pago','condiciones de pago','plazo para el pago']],
-  ['plazo','Plazo de entrega','plazo',['plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion']],
-  ['lugar','Lugar de entrega','lugar',['lugar de entrega','lugar de ejecucion','punto de entrega','lugar y plazo','lugar de la prestacion']],
-  ['garantias','Garantías','bloque',['garantia de fiel cumplimiento','garantia comercial','garantias','carta fianza','garantia']],
-  ['penalidades','Penalidades','bloque',['penalidad por mora','otras penalidades','penalidades','penalidad']],
-  ['adelantos','Adelantos','bloque',['adelantos','adelanto directo','adelanto']],
-  ['requisitos','Requisitos y documentos','bloque',['documentos para la admision de la oferta','documentos de presentacion obligatoria','requisitos de calificacion','habilitacion']],
+  ['responsabilidad','Responsabilidad, vicios ocultos y reposición','bloque',['responsabilidad del proveedor','responsabilidad del contratista','vicios ocultos','reposicion']],
+  ['garantias','Otras garantías','bloque',['garantia de fiel cumplimiento','garantias','carta fianza','garantia'],'comercial'],
+  ['penalidades','Penalidades','bloque',['penalidades por mora','penalidad por mora','otras penalidades','penalidades','penalidad']],
+  ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad'],'pago'],
   ['muestras','Muestras','bloque',['presentacion de muestras','entrega de muestras','muestras','muestra']],
+  ['adelantos','Adelantos','bloque',['adelantos','adelanto directo','adelanto']],
   ['cronograma','Cronograma','bloque',['cronograma del procedimiento','calendario del procedimiento','cronograma']],
-  ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad']],
-  ['otros','Otros términos','bloque',['sistema de contratacion','modalidad de pago','vigencia del contrato','vicios ocultos','vigencia de la oferta']]
-].map(([id,titulo,tipo,claves]) => ({id,titulo,tipo,claves}));
+  ['otros','Otros términos','bloque',['prestaciones accesorias','acondicionamiento','reglamentos tecnicos','sistema de contratacion','modalidad de pago','vigencia del contrato','vigencia de la oferta']]
+].map(([id,titulo,tipo,claves,excluye]) => ({id,titulo,tipo,claves,excluye}));
+const IMPORTANTES = 8;
 
-const CLAVE_REGLAS = 'lector-licitaciones-reglas-v1';
+const CLAVE_REGLAS = 'lector-licitaciones-reglas-v2';
 const reglasBase = () => Object.fromEntries(CAMPOS.map(c => [c.id, [...c.claves]]));
 function cargarReglas() {
   const r = reglasBase();
@@ -207,7 +213,8 @@ function armarLineas(palabras) {
     return {
       texto: f.w.map(w => w.t).join(' '),
       x0: f.w[0].x0, x1: Math.max(...f.w.map(w => w.x1)),
-      y0: Math.min(...f.w.map(w => w.y0)), y1: Math.max(...f.w.map(w => w.y1))
+      y0: Math.min(...f.w.map(w => w.y0)), y1: Math.max(...f.w.map(w => w.y1)),
+      conf: f.w.reduce((s, w) => s + (w.c ?? 100), 0) / f.w.length
     };
   });
 }
@@ -235,7 +242,11 @@ function limpiar(canvas) {
   const { width: W, height: H } = canvas;
   const img = ctx.getImageData(0, 0, W, H), d = img.data;
   const gris = new Uint8Array(W * H);
-  for (let i = 0; i < gris.length; i++) gris[i] = (d[i*4] * 3 + d[i*4+1] * 6 + d[i*4+2]) / 10;
+  for (let i = 0; i < gris.length; i++) {
+    const r = d[i*4], g = d[i*4+1], b = d[i*4+2];
+    // La tinta azul clara de sellos y firmas se descarta
+    gris[i] = b - r > 35 && r > 100 ? 255 : (r * 3 + g * 6 + b) / 10;
+  }
   const borrar = new Uint8Array(W * H);
   const barrer = (n, m, idx, minimo) => {
     for (let a = 0; a < n; a++) {
@@ -267,7 +278,7 @@ async function iniciarOcr() {
   ocrWorker = await Tesseract.createWorker('spa', 1, {
     logger: m => { if (m.status === 'recognizing text') $('barra').value = avanceBase + m.progress / Number($('barra').dataset.total || 1); }
   });
-  await ocrWorker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+  await ocrWorker.setParameters({ tessedit_pageseg_mode: '4', preserve_interword_spaces: '1' });
   return ocrWorker;
 }
 
@@ -281,20 +292,55 @@ async function dibujarPagina(p, anchoMaximo) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (p.imagen) ctx.drawImage(p.imagen, 0, 0, canvas.width, canvas.height);
   else await p.pdfPage.render({ canvasContext: ctx, viewport: p.pdfPage.getViewport({ scale: escala }) }).promise;
-  return canvas;
+  return p.angulo ? girar(canvas, p.angulo) : canvas;
+}
+
+function girar(origen, angulo) {
+  const c = document.createElement('canvas');
+  c.width = origen.width; c.height = origen.height;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.translate(c.width / 2, c.height / 2); ctx.rotate(-angulo);
+  ctx.drawImage(origen, -c.width / 2, -c.height / 2);
+  origen.width = origen.height = 0;
+  return c;
+}
+
+// Inclinación de un escaneo: el ángulo en el que los renglones quedan mejor alineados
+function inclinacion(canvas) {
+  const { width: W, height: H } = canvas;
+  const d = canvas.getContext('2d').getImageData(0, 0, W, H).data;
+  const puntos = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (d[i] + d[i+1] + d[i+2] < 360) puntos.push(x, y);
+  }
+  let mejor = 0, mayor = 0;
+  for (let g = -4; g <= 4.001; g += 0.1) {
+    const t = Math.tan(g * Math.PI / 180), filas = new Float64Array(H * 2);
+    for (let i = 0; i < puntos.length; i += 2) filas[Math.round(puntos[i+1] - puntos[i] * t + H / 2)]++;
+    const nota = filas.reduce((s, n) => s + n * n, 0);
+    if (nota > mayor) { mayor = nota; mejor = g; }
+  }
+  return Math.abs(mejor) < 0.15 ? 0 : mejor * Math.PI / 180;
 }
 
 async function ocr(p) {
   const worker = await iniciarOcr();
-  const ancho = Math.min(2400, Math.max(1700, p.ancho * 2.5));
+  const ancho = Math.min(2600, Math.max(2200, p.ancho * 2.5));
+  p.angulo = 0;
+  const muestra = await dibujarPagina(p, 800);
+  p.angulo = inclinacion(muestra);
+  muestra.width = muestra.height = 0;
   const canvas = await dibujarPagina(p, ancho);
   limpiar(canvas);
   const { data } = await worker.recognize(canvas, {}, { blocks: true });
   const f = p.ancho / canvas.width;
   const palabras = [];
   (data.blocks || []).forEach(b => b.paragraphs.forEach(pa => pa.lines.forEach(l => l.words.forEach(w => {
-    if (w.confidence < 25) return;
-    palabras.push({ t: w.text, x0: w.bbox.x0 * f, x1: w.bbox.x1 * f, y0: w.bbox.y0 * f, y1: w.bbox.y1 * f });
+    // Se conservan palabras completas aunque el OCR dude, para no perder frases
+    if (w.confidence < 25 && !(w.confidence >= 8 && /^\p{L}{3,}[.,:;]?$/u.test(w.text))) return;
+    palabras.push({ t: w.text, c: w.confidence, x0: w.bbox.x0 * f, x1: w.bbox.x1 * f, y0: w.bbox.y0 * f, y1: w.bbox.y1 * f });
   }))));
   canvas.width = canvas.height = 0;
   return { palabras, calidad: Math.round(data.confidence) };
@@ -342,7 +388,7 @@ async function leerDocumentos() {
         const r = await ocr(p);
         if (forzar || r.palabras.reduce((s, w) => s + w.t.length, 0) > letras) {
           palabras = r.palabras; p.metodo = 'ocr'; p.calidad = r.calidad;
-        }
+        } else p.angulo = 0;
       }
       p.lineas = armarLineas(palabras);
       paginas.push(p);
@@ -372,9 +418,92 @@ function esTitulo(t) {
   return letras.length > 7 && letras === letras.toUpperCase() && !/\d{3}/.test(t);
 }
 
+// Título de sección: "VI. GARANTÍA COMERCIAL", "1.5 PLAZO DE ENTREGA"…
+function tituloSeccion(texto) {
+  const t = texto.trim();
+  const m = t.match(/^[^\p{L}\d]{0,3}((?:[IVXKLl1|]{1,6}|\d{1,2}(?:\.\d{1,2}){0,3})(?:\s*[.):\-–—]+\s*|\s+))?(.+)$/u);
+  if (!m) return null;
+  const resto = m[2].replace(/^[\s\-–—.]+/, '').replace(/[\s:.]+$/, '');
+  const letras = resto.replace(/[^\p{L}]/gu, '');
+  if (letras.length < 6 || resto.length > 90 || /\d{2}/.test(resto)) return null;
+  const mayus = letras.replace(/[^\p{Lu}]/gu, '').length / letras.length;
+  if (mayus < 0.85 || /cantidad|descripcion|unidad de medida/.test(norm(resto))) return null;
+  if (!m[1] && (resto.split(/\s+/).length < 2 || /\.$/.test(t))) return null;
+  return norm(resto);
+}
+
+const esRuido = l => l.texto.replace(/[^\p{L}\d]/gu, '').length < 3 || (l.conf < 55 && !/\d/.test(l.texto));
+
+// Une los renglones cortados de un mismo párrafo
+function parrafos(lineas) {
+  return lineas.reduce((r, t) => {
+    if (r.length && !/[.:;]$/.test(r[r.length - 1]) && /^[a-záéíóúñ(]/.test(t)) r[r.length - 1] += ' ' + t;
+    else r.push(t);
+    return r;
+  }, []).join('\n');
+}
+
+function secciones() {
+  const lista = [];
+  let abierta = null;
+  paginas.forEach((p, ip) => {
+    if (abierta && abierta.archivo !== p.archivo) abierta = null;
+    p.lineas.forEach((l, il) => {
+      const titulo = tituloSeccion(l.texto);
+      if (titulo) lista.push(abierta = { titulo, nombre: titulo && l.texto.trim().replace(/^[^\p{L}]*([IVXKLl1|]{1,6}\b[.):\-–—\s]*)?/u, '').replace(/[\s:.]+$/, ''), archivo: p.archivo, pagina: ip, linea: il, cuerpo: [] });
+      else if (abierta && !esRuido(l) && abierta.cuerpo.length < 90) abierta.cuerpo.push(l.texto.trim());
+    });
+  });
+  return lista;
+}
+
+// Datos que se piden en cualquier parte del texto, como las fichas técnicas
+function menciones(claves) {
+  const halladas = [];
+  paginas.forEach((p, ip) => {
+    let hasta = -1;
+    p.lineas.forEach((l, il) => {
+      const propia = norm(l.texto), junto = propia + ' ' + norm(p.lineas[il + 1]?.texto || '');
+      const aparece = claves.some(k => {
+        const m = junto.match(new RegExp('(^|[^a-z0-9])' + escReg(k) + '(?![a-z0-9])'));
+        return m && m.index < propia.length;
+      });
+      if (!aparece || il <= hasta) return;
+      let a = il, b = il;
+      while (a > 0 && il - a < 2 && !/[.:;]$/.test(p.lineas[a - 1].texto) && !tituloSeccion(p.lineas[a - 1].texto)) a--;
+      while (b < p.lineas.length - 1 && b - il < 2 && !/[.;]$/.test(p.lineas[b].texto) && !tituloSeccion(p.lineas[b + 1].texto)) b++;
+      hasta = b;
+      halladas.push({ pagina: ip, linea: il, texto: p.lineas.slice(a, b + 1).map(x => x.texto).join(' ') });
+    });
+  });
+  if (!halladas.length) return [];
+  return [{ valor: halladas.map(m => `• (${nombrePagina(paginas[m.pagina])}) ${m.texto}`).join('\n'), puntos: 12, pagina: halladas[0].pagina, linea: halladas[0].linea }];
+}
+
 function candidatos(campo) {
   const lista = [];
   const claves = reglas[campo.id].map(k => norm(k.trim())).filter(Boolean);
+  if (campo.tipo === 'menciones') return menciones(claves);
+  if (campo.tipo !== 'linea' && campo.tipo !== 'monto') secciones().forEach(s => {
+    const orden = claves.findIndex(k => s.titulo.includes(k));
+    if (orden < 0 || !s.cuerpo.length || (campo.excluye && s.titulo.includes(campo.excluye))) return;
+    let cuerpo = s.cuerpo;
+    // En "Lugar y plazo" se toma solo la parte que corresponde
+    const sub = campo.id === 'lugar' ? /^(lugar|direcci[oó]n)[^:]{0,30}:\s*/i : campo.id === 'plazo' ? /^plazo[^:]{0,40}:\s*/i : null;
+    const i = sub ? cuerpo.findIndex(t => sub.test(t)) : -1;
+    if (i >= 0) {
+      const fin = cuerpo.findIndex((t, j) => j > i && /^[\p{L} ]{3,30}:/u.test(t));
+      cuerpo = cuerpo.slice(i, fin < 0 ? undefined : fin);
+      cuerpo = [cuerpo[0].replace(sub, ''), ...cuerpo.slice(1)];
+    }
+    const valor = campo.id === 'otros' ? s.nombre + ': ' + parrafos(cuerpo) : parrafos(cuerpo);
+    lista.push({ valor, puntos: 40 - orden, pagina: s.pagina, linea: s.linea });
+  });
+  // "Otros términos" reúne todas las secciones encontradas
+  if (campo.id === 'otros' && lista.length > 1) {
+    const orden = [...lista].sort((a, b) => a.pagina - b.pagina || a.linea - b.linea);
+    return [{ ...orden[0], valor: orden.map(c => c.valor).join('\n'), puntos: 40 }];
+  }
   paginas.forEach((p, ip) => p.lineas.forEach((l, il) => {
     const n = norm(l.texto);
     let mejor = null;
@@ -385,16 +514,21 @@ function candidatos(campo) {
       const delante = n.slice(0, pos).trim();
       const alInicio = !delante || /^([\divx]+[.)]?)+$|^[a-z][.)]$|^[•\-*]$/.test(delante);
       let puntos = Math.max(0, 8 - orden) + (alInicio ? 5 : 0);
-      if (!mejor || puntos > mejor.puntos) mejor = { puntos, pos, largo: k.length, alInicio };
+      if (!mejor || puntos > mejor.puntos) mejor = { puntos, pos, largo: k.length, alInicio, clave: k };
     });
-    if (!mejor) return;
+    if (!mejor || (campo.excluye === 'comercial' && n.includes('comercial'))) return;
 
     const original = l.texto.normalize('NFC');
     const resto = original.slice(mejor.pos + mejor.largo).replace(/^[\s:.\-–|]+/, '');
     const titulo = mejor.alInicio && esTitulo(l.texto);
     const partes = [];
     let valor;
-    if (campo.tipo === 'linea') {
+    if (campo.id === 'entidad' && /^(municipalidad|gobierno|ministerio|unidad|universidad|hospital)/.test(mejor.clave)) {
+      // Solo vale como nombre propio: "Hospital Regional…", no "del hospital en caso…"
+      const nombre = original.slice(mejor.pos).split(/[,;.]/)[0].trim();
+      if (!/^\p{Lu}\p{L}*\s+((de|del)\s+)?\p{Lu}/u.test(nombre)) return;
+      valor = nombre;
+    } else if (campo.tipo === 'linea') {
       valor = original.replace(/^[^:]{0,60}:\s*/, '').trim();
       // Si la línea es solo el encabezado, el dato está en la siguiente
       if ((!valor || (titulo && !resto)) && p.lineas[il + 1]) valor = p.lineas[il + 1].texto.replace(/^[^:]{0,60}:\s*/, '').trim();
@@ -547,12 +681,12 @@ function vResumen(v) {
     h('b', { className: 'media' }, 'Páginas con lectura dudosa, revísalas: '),
     flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))));
 
-  v.append(h('div', { className: 'campos' }, CAMPOS.map(c => {
+  const tarjeta = c => {
     const d = campos[c.id];
     const etiqueta = d.revisado ? ['alta','Revisado'] : d.manual ? ['alta','Editado'] :
       ({ alta:['alta','Coincidencia alta'], media:['media','Por confirmar'], baja:['baja','Dudoso'], nada:['nada','No encontrado'] })[d.nivel];
     const area = h('textarea', {
-      value: d.valor, rows: Math.min(9, Math.max(2, d.valor.split('\n').reduce((n, x) => n + Math.ceil((x.length || 1) / 58), 0))), placeholder: 'No encontrado. Búscalo en "Documento" o escríbelo aquí.',
+      value: d.valor, rows: Math.min(c.id === 'caracteristicas' ? 16 : 9, Math.max(2, d.valor.split('\n').reduce((n, x) => n + Math.ceil((x.length || 1) / 58), 0))), placeholder: c.tipo === 'menciones' ? 'El texto leído no menciona fichas ni certificados. Confírmalo en el documento.' : 'No encontrado. Búscalo en "Documento" o escríbelo aquí.',
       oninput: e => { d.valor = e.target.value; d.manual = true; }
     });
     const otros = d.candidatos.filter(x => x.valor !== d.valor);
@@ -568,7 +702,9 @@ function vResumen(v) {
         otros.map(x => h('button', { className: 'ficha', title: x.valor.slice(0, 500), onclick: () => {
           Object.assign(d, { valor: x.valor, pagina: x.pagina, linea: x.linea, manual: true, revisado: false }); pintar();
         } }, nombrePagina(paginas[x.pagina])))) : null);
-  })));
+  };
+  [['Datos importantes', CAMPOS.slice(0, IMPORTANTES)], ['Otros datos', CAMPOS.slice(IMPORTANTES)]].forEach(([titulo, grupo]) =>
+    v.append(h('h2', { style: 'font-size:1.1rem' }, titulo), h('div', { className: 'campos' }, grupo.map(tarjeta))));
 }
 
 function vMateriales(v) {

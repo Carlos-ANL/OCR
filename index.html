@@ -167,6 +167,7 @@ body{font-size:15.5px;line-height:1.45}
 <header>
   <h1>Lector de Licitaciones</h1>
   <button id="btnExcel" hidden>Descargar Excel</button>
+  <button id="btnJson" hidden>Descargar JSON</button>
   <button id="btnNuevo" hidden>Nuevo análisis</button>
 </header>
 <main>
@@ -206,23 +207,23 @@ const LIB = {
 
 /* =============== Reglas de extracción (editables en la pestaña "Entrenar") =============== */
 const CAMPOS = [
-  ['objeto','Objeto','linea',['denominacion de la contratacion','objeto de la convocatoria','objeto de la contratacion','objeto']],
-  ['caracteristicas','Características técnicas','bloque',['caracteristicas tecnicas','especificaciones tecnicas generales','especificaciones tecnicas','descripcion de los bienes']],
-  ['lugar','Dirección','lugar',['lugar y plazo','lugar de entrega','lugar de ejecucion','punto de entrega','lugar de la prestacion','direccion de entrega']],
-  ['plazo','Plazo de entrega','plazo',['lugar y plazo','plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion']],
+  ['objeto','Objeto','linea',['denominacion de la contratacion','denominacion de la adquisicion','objeto de la convocatoria','objeto de la contratacion','objeto de la adquisicion','denominacion','objeto']],
+  ['caracteristicas','Características técnicas','bloque',['caracteristicas tecnicas','especificaciones tecnicas generales','especificaciones tecnicas','descripcion de los bienes','caracteristicas']],
+  ['lugar','Dirección','lugar',['lugar y plazo','lugar y horario','lugar de entrega','lugar de ejecucion','punto de entrega','lugar de la prestacion','direccion de entrega','lugar de internamiento','sitio de entrega']],
+  ['plazo','Plazo de entrega','plazo',['lugar y plazo','plazo de entrega','plazo de ejecucion de la prestacion','plazo de ejecucion','plazo de prestacion','tiempo de entrega','plazo de internamiento','plazo maximo de entrega']],
   ['tiempoexp','Tiempo mínimo de experiencia','tiempo',['experiencia']],
   ['experiencia','Experiencia del postor','bloque',['experiencia del postor en la especialidad','experiencia del postor','monto facturado acumulado','experiencia']],
   ['similares','Bienes similares','bloque',['se consideran bienes similares','bienes similares','similares a los siguientes']],
-  ['requisitos','Requisitos del proveedor','bloque',['requisitos del proveedor','requisitos del postor','perfil del proveedor','requisitos de calificacion','documentos para la admision de la oferta','documentos de presentacion obligatoria','habilitacion']],
+  ['requisitos','Requisitos del proveedor','bloque',['requisitos del proveedor','requisitos del postor','perfil del proveedor','requisitos del contratista','condiciones del proveedor','proveedor y/o','perfil del postor','requisitos de calificacion','documentos para la admision de la oferta','documentos de presentacion obligatoria','habilitacion']],
   ['pago','Forma de pago','plazo',['forma y condiciones de pago','forma de pago','condiciones de pago','plazo de pago','plazo para el pago']],
-  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto']],
+  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto','periodo de garantia','tiempo de garantia']],
   ['responsabilidad','Vicios ocultos y reposición','bloque',['responsabilidad del proveedor','responsabilidad del contratista','vicios ocultos','reposicion']],
-  ['penalidades','Penalidades','bloque',['penalidades por mora','penalidad por mora','otras penalidades','penalidades','penalidad']],
-  ['fichas','Fichas técnicas y de calidad','menciones',['ficha tecnica','fichas tecnicas','ficha de calidad','ficha de producto','ficha del producto','certificado de calidad','certificado de analisis','certificado de garantia','carta de garantia','protocolo de analisis','protocolo de pruebas','hoja de seguridad','hoja msds','msds','registro sanitario']],
+  ['penalidades','Penalidades','bloque',['penalidades por mora','penalidad por mora','penalidades','penalidad','otras penalidades','forma de calculo']],
+  ['fichas','Fichas técnicas y de calidad','menciones',['ficha tecnica','fichas tecnicas','ficha de calidad','ficha de producto','ficha del producto','certificado de calidad','certificado de analisis','certificado de garantia','carta de garantia','certificado de ensayo','certificado de conformidad','ficha de seguridad','protocolo de analisis','protocolo de pruebas','hoja de seguridad','hoja msds','msds','registro sanitario']],
   ['muestras','Muestras','bloque',['presentacion de muestras','entrega de muestras','muestras','muestra']],
   ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
   ['proceso','Procedimiento','linea',['nomenclatura','licitacion publica','adjudicacion simplificada','concurso publico','subasta inversa','comparacion de precios','contratacion directa']],
-  ['monto','Monto total','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base']],
+  ['monto','Monto total','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base','importe total','total a pagar']],
   ['garantias','Otras garantías','bloque',['garantia de fiel cumplimiento','garantias','carta fianza','garantia'],'comercial'],
   ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad'],'pago'],
   ['adelantos','Adelantos','bloque',['adelantos','adelanto directo','adelanto']],
@@ -240,13 +241,18 @@ const SECCIONES = [
   ['Datos generales y otros', ['objeto','entidad','proceso','monto','garantias','conformidad','adelantos','cronograma','otros']]
 ];
 
-const CLAVE_REGLAS = 'lector-licitaciones-reglas-v2';
+const CLAVE_REGLAS = 'lector-licitaciones-reglas-v3';
 const reglasBase = () => Object.fromEntries(CAMPOS.map(c => [c.id, [...c.claves]]));
 function cargarReglas() {
   const r = reglasBase();
   try {
-    const g = JSON.parse(localStorage.getItem(CLAVE_REGLAS) || '{}');
-    CAMPOS.forEach(c => { if (Array.isArray(g[c.id])) r[c.id] = g[c.id].filter(x => typeof x === 'string'); });
+    const g = JSON.parse(localStorage.getItem(CLAVE_REGLAS) || 'null');
+    if (g) CAMPOS.forEach(c => { if (Array.isArray(g[c.id])) r[c.id] = g[c.id].filter(x => typeof x === 'string'); });
+    else {
+      // Reglas guardadas con la versión anterior: se conservan las palabras agregadas
+      const v2 = JSON.parse(localStorage.getItem('lector-licitaciones-reglas-v2') || '{}');
+      CAMPOS.forEach(c => { if (Array.isArray(v2[c.id])) r[c.id] = [...new Set([...r[c.id], ...v2[c.id].filter(x => typeof x === 'string')])]; });
+    }
   } catch (e) { /* sin almacenamiento: se usan las reglas base */ }
   return r;
 }
@@ -288,7 +294,7 @@ const CLAVE_LUGARES = 'lector-licitaciones-lugares-v1';
 
 /* =============== Estado =============== */
 let reglas = cargarReglas();
-let archivos = [], paginas = [], campos = {}, materiales = [], ubic = {}, cab = {};
+let archivos = [], paginas = [], campos = {}, materiales = [], ubic = {}, cab = {}, ident = {};
 let pestana = 'resumen', actual = 0, seleccion = new Set(), consulta = '';
 let cancelado = false, pdfjs = null, ocrWorker = null, dibujo = 0, avanceBase = 0;
 
@@ -471,6 +477,7 @@ async function ocr(p) {
   p.angulo = inclinacion(muestra);
   muestra.width = muestra.height = 0;
   const canvas = await dibujarPagina(p, ancho);
+  p.rayas = detectarRayas(canvas, p);
   limpiar(canvas);
   const { data } = await worker.recognize(canvas, {}, { blocks: true });
   const f = p.ancho / canvas.width;
@@ -480,13 +487,58 @@ async function ocr(p) {
     if (w.confidence < 25 && !(w.confidence >= 8 && /^\p{L}{3,}[.,:;]?$/u.test(w.text))) return;
     palabras.push({ t: w.text, c: w.confidence, x0: w.bbox.x0 * f, x1: w.bbox.x1 * f, y0: w.bbox.y0 * f, y1: w.bbox.y1 * f });
   }))));
+  await repasarCeldas(p, canvas, worker, palabras);
   canvas.width = canvas.height = 0;
   return { palabras, calidad: Math.round(data.confidence) };
 }
 
+// Segunda pasada: cada casilla de la tabla de bienes se relee sola.
+// Así no se pierden las cifras sueltas ("5", "02") ni palabras de la descripción.
+async function repasarCeldas(p, canvas, worker, palabras) {
+  const previo = p.lineas;
+  p.lineas = armarLineas(palabras);
+  const casillas = [];
+  tablaDeCeldas(p, 0).filas.forEach(f => {
+    casillas.push({ z: f.zonas.desc, cifra: false });
+    if (!f.cantidad) casillas.push({ z: f.zonas.cant, cifra: true });
+    if (f.zonas.item && !palabras.some(w => dentro(w, f.zonas.item) && /\d/.test(w.t))) casillas.push({ z: f.zonas.item, cifra: true });
+  });
+  p.lineas = previo;
+  const f = canvas.width / p.ancho;
+  const letras = lista => lista.reduce((s, w) => s + w.t.replace(/[^\p{L}\d]/gu, '').length, 0);
+  for (const { z, cifra } of casillas.slice(0, 120)) {
+    if (cancelado) break;
+    const m = 3, x = z.x0 * f + m, y = z.y0 * f + m, w = (z.x1 - z.x0) * f - 2 * m, alto = (z.y1 - z.y0) * f - 2 * m;
+    if (w < 8 || alto < 8) continue;
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * 1.6) + 40; c.height = Math.round(alto * 1.6) + 40;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(canvas, x, y, w, alto, 20, 20, w * 1.6, alto * 1.6);
+    await worker.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: cifra ? '0123456789.,' : '' });
+    const { data } = await worker.recognize(c, {}, { blocks: true });
+    const nuevas = [];
+    (data.blocks || []).forEach(b => b.paragraphs.forEach(pa => pa.lines.forEach(l => l.words.forEach(q => {
+      if (q.confidence < 30) return;
+      const atras = v => (v - 20) / 1.6;
+      nuevas.push({ t: q.text, c: q.confidence, x0: (x + atras(q.bbox.x0)) / f, x1: (x + atras(q.bbox.x1)) / f, y0: (y + atras(q.bbox.y0)) / f, y1: (y + atras(q.bbox.y1)) / f });
+    }))));
+    const antes = palabras.filter(q => dentro(q, z));
+    const media = l => l.reduce((s, q) => s + q.c, 0) / (l.length || 1);
+    // Solo se cambia si la nueva lectura no pierde texto y es al menos igual de segura
+    const mejor = nuevas.length && (!antes.length || (letras(nuevas) > letras(antes) * 1.08) || (letras(nuevas) >= letras(antes) * 0.95 && media(nuevas) >= media(antes) - 2));
+    if (mejor) {
+      for (let i = palabras.length - 1; i >= 0; i--) if (dentro(palabras[i], z)) palabras.splice(i, 1);
+      palabras.push(...nuevas);
+    }
+    c.width = c.height = 0;
+  }
+  if (casillas.length) await worker.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '' });
+}
+
 async function leerDocumentos() {
   cancelado = false;
-  paginas = []; campos = {}; materiales = []; ubic = {}; cab = {};
+  paginas = []; campos = {}; materiales = []; ubic = {}; cab = {}; ident = {}; formularios = [];
   $('btnLeer').disabled = true; $('btnCancelar').hidden = false; $('avance').hidden = false;
   $('estado').className = '';
   const forzar = $('forzar').checked;
@@ -520,7 +572,7 @@ async function leerDocumentos() {
         palabras = await palabrasPdf(p.pdfPage);
       }
       const letras = palabras.reduce((s, w) => s + w.t.length, 0);
-      p.metodo = 'texto';
+      p.metodo = 'texto'; p.rayas = null;
       if (forzar || letras < 100) {
         $('estado').textContent = `Aplicando OCR: página ${i + 1} de ${cola.length} (${p.archivo})…`;
         const r = await ocr(p);
@@ -528,14 +580,20 @@ async function leerDocumentos() {
           palabras = r.palabras; p.metodo = 'ocr'; p.calidad = r.calidad;
         } else p.angulo = 0;
       }
+      if (!p.rayas || p.metodo === 'texto') {
+        p.angulo = 0;
+        const hoja = await dibujarPagina(p, 1400);
+        p.rayas = detectarRayas(hoja, p);
+        hoja.width = hoja.height = 0;
+      }
       p.lineas = armarLineas(palabras);
       paginas.push(p);
     }
     $('estado').textContent = '';
-    extraerMateriales(); extraerCabecera(); extraer();
+    marcarRepetidos(); leerFormularios(); extraerMateriales(); extraerCabecera(); extraer();
     actual = 0; pestana = 'resumen'; seleccion.clear();
     $('inicio').hidden = true; $('panel').hidden = false;
-    $('btnExcel').hidden = $('btnNuevo').hidden = false;
+    $('btnExcel').hidden = $('btnJson').hidden = $('btnNuevo').hidden = false;
     pintar();
   } catch (err) {
     $('estado').className = 'error';
@@ -545,6 +603,250 @@ async function leerDocumentos() {
     if (ocrWorker) { await ocrWorker.terminate(); ocrWorker = null; }
     $('btnLeer').disabled = !archivos.length; $('btnCancelar').hidden = true; $('avance').hidden = true;
   }
+}
+
+/* =============== Celdas de tablas: cada dato en su casilla =============== */
+// Rayas horizontales y verticales de la página, en las mismas medidas que las palabras
+function detectarRayas(canvas, p) {
+  const { width: W, height: H } = canvas;
+  const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  const k = Math.max(1, Math.round(W / 1100)), w = Math.floor(W / k), alto = Math.floor(H / k);
+  const m = new Uint8Array(w * alto);
+  for (let y = 0; y < alto * k; y++) for (let x = 0; x < w * k; x++) {
+    const i = (y * W + x) * 4;
+    if (d[i] + d[i+1] + d[i+2] < 480 && !(d[i+2] - d[i] > 35 && d[i] > 100)) m[Math.floor(y / k) * w + Math.floor(x / k)] = 1;
+  }
+  const f = k * p.ancho / W;
+  const barrer = (n, largo, idx, minimo) => {
+    const segs = [];
+    let vivos = [];
+    for (let a = 0; a < n; a++) {
+      vivos = vivos.filter(s => a - s.fin <= 2);
+      let ini = -1;
+      for (let b = 0; b <= largo; b++) {
+        const oscuro = b < largo && m[idx(a, b)];
+        if (oscuro && ini < 0) ini = b;
+        if (!oscuro && ini >= 0) {
+          if (b - ini >= minimo) {
+            const s = vivos.find(v => ini <= v.b + 3 && b >= v.a - 3);
+            if (s) { s.a = Math.min(s.a, ini); s.b = Math.max(s.b, b); s.fin = a; }
+            else { const nuevo = { ini: a, fin: a, a: ini, b }; segs.push(nuevo); vivos.push(nuevo); }
+          }
+          ini = -1;
+        }
+      }
+    }
+    // Los bloques gruesos son rellenos o imágenes, no rayas
+    return segs.filter(s => s.fin - s.ini <= 7).map(s => ({ pos: (s.ini + s.fin + 1) / 2 * f, a: s.a * f, b: s.b * f }));
+  };
+  return {
+    h: barrer(alto, w, (y, x) => y * w + x, Math.round(w * 0.05)).map(s => ({ y: s.pos, a: s.a, b: s.b })),
+    v: barrer(w, alto, (x, y) => y * w + x, Math.round(alto * 0.022)).map(s => ({ x: s.pos, a: s.a, b: s.b }))
+  };
+}
+// La casilla que rodea un punto: la raya más cercana por cada lado
+function celdaDe(p, x, y) {
+  const t = p.ancho * 0.006;
+  let a = null, b = null, i = null, d = null;
+  for (const s of p.rayas.h) if (s.a - t <= x && s.b + t >= x) {
+    if (s.y < y) { if (a == null || s.y > a) a = s.y; } else if (b == null || s.y < b) b = s.y;
+  }
+  for (const s of p.rayas.v) if (s.a - t <= y && s.b + t >= y) {
+    if (s.x < x) { if (i == null || s.x > i) i = s.x; } else if (d == null || s.x < d) d = s.x;
+  }
+  return a != null && b != null && i != null && d != null ? { x0: i, y0: a, x1: d, y1: b } : null;
+}
+const centroX = w => (w.x0 + w.x1) / 2, centroY = w => (w.y0 + w.y1) / 2;
+const dentro = (w, c) => centroX(w) > c.x0 && centroX(w) < c.x1 && centroY(w) > c.y0 && centroY(w) < c.y1;
+function celdasDe(p) {
+  if (!p.rayas) return { celdas: [], palabras: [] };
+  const mapa = new Map(), palabras = [];
+  p.lineas.forEach((l, il) => (l.w || []).forEach(w => {
+    const c = celdaDe(p, centroX(w), centroY(w));
+    if (!c) return;
+    const clave = [c.x0, c.y0, c.x1, c.y1].map(Math.round).join('|');
+    if (!mapa.has(clave)) mapa.set(clave, { ...c, w: [], linea: il });
+    mapa.get(clave).w.push(w); palabras.push(w);
+  }));
+  const celdas = [...mapa.values()];
+  celdas.forEach(c => { c.texto = armarLineas(c.w).map(l => l.texto).join(' ').replace(/[|\[\]_]+/g, ' ').trim(); });
+  return { celdas, palabras };
+}
+
+const VINETA = /^(?:[•·▪●■✓➢>*\-–−]|co|o|e|©|°)\s+(?=[\p{Lu}\d¿(])/u;
+// Une los renglones partidos y deja cada viñeta como un punto de la ficha
+function puntosDeFicha(lineas, ancho) {
+  const r = [];
+  lineas.forEach(l => {
+    const t = l.texto.trim(), conVineta = VINETA.test(t), limpio = t.replace(VINETA, '').trim();
+    const u = r[r.length - 1];
+    if (!limpio) return;
+    if (u && !conVineta && !/^\p{Lu}[\p{L} \/()]{2,40}:/u.test(limpio) && !(/[.;:]$/.test(u.t) && /^\p{Lu}/u.test(limpio))) u.t += ' ' + limpio;
+    else r.push({ t: '- ' + limpio, x1: l.x1, ancho });
+  });
+  return r;
+}
+const mayusculas = t => { const s = t.replace(/[^\p{L}]/gu, ''); return s.length > 2 && s.replace(/[^\p{Lu}]/gu, '').length / s.length >= 0.8; };
+const RE_UND_TXT = /(?<!\p{L})(unidad(?:es)?|und|unds|un|pares|par|piezas?|pzas?|juegos?|kit|cajas?|galon(?:es)?|gal[óo]n|gln|gl|metros?|mts?|m|kg|klg|kilos?|bolsas?|bls?|rollos?|paquetes?|millar|ciento|docenas?|litros?|lt)(?!\p{L})/iu;
+
+// Tablas de bienes leídas casilla por casilla (cabecera con "Descripción" y "Cantidad")
+function tablaDeCeldas(p, ip) {
+  const { celdas, palabras } = celdasDe(p);
+  const nombre = c => compacto(c.texto);
+  const cabeceras = (re) => celdas.filter(c => c.texto.length < 45 && re.test(nombre(c)));
+  const alineadas = (a, b) => Math.abs((a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2) < Math.max(a.y1 - a.y0, b.y1 - b.y0) * 0.6;
+  const tol = p.ancho * 0.008, filas = [], zonas = [];
+  cabeceras(/^(descripcion|detalle|denominacion|bien(es)?($|requerid)|material(es)?$|articulo|producto)/).forEach(D => {
+    const cerca = lista => lista.filter(c => c !== D && alineadas(c, D)).sort((a, b) => Math.abs(a.x0 - D.x0) - Math.abs(b.x0 - D.x0))[0];
+    const Q = cerca(cabeceras(/^(cant|ctd)/));
+    if (!Q) return;
+    const U = cerca(cabeceras(/^(und|unidad|um$|umedida)/)), I = cerca(cabeceras(/^(item|n$|no$|nro|num)/));
+    const PU = cerca(cabeceras(/^(punit|preciounit|pu$|precio$)/)), TO = cerca(cabeceras(/^(total|preciototal|importe|subtotal|parcial)/));
+    const xm = (D.x0 + D.x1) / 2;
+    const ys = p.rayas.h.filter(s => s.a - tol <= xm && s.b + tol >= xm && s.y > D.y1 + tol).map(s => s.y).sort((a, b) => a - b);
+    const hayBorde = (x, y) => p.rayas.v.some(s => Math.abs(s.x - x) < tol * 1.5 && s.a - tol <= y && s.b + tol >= y);
+    let arriba = D.y1, vacias = 0, ultimoItem = 0;
+    for (const abajo of ys) {
+      if (abajo - arriba < tol) { arriba = abajo; continue; }
+      const medio = (arriba + abajo) / 2;
+      if (!hayBorde(D.x0, medio) || !hayBorde(D.x1, medio)) break;
+      const techo = arriba;
+      const zona = c => c ? { x0: c.x0, x1: c.x1, y0: techo, y1: abajo } : null;
+      const leer = c => c ? armarLineas(palabras.filter(w => dentro(w, zona(c)))) : [];
+      const junta = c => leer(c).map(l => l.texto).join(' ').replace(/[|\[\]_]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const desc = leer(D).map(l => ({ ...l, texto: l.texto.replace(/[|\[\]_]+/g, ' ').replace(/\s+/g, ' ').trim() })).filter(l => /[\p{L}\d]/u.test(l.texto));
+      const tc = junta(Q);
+      arriba = abajo;
+      if (!desc.length && !/\d/.test(tc)) { if (++vacias > 2) break; continue; }
+      const todo = desc.map(l => l.texto).join(' ');
+      if (/^(sub ?total|total|monto total|son )/.test(norm(todo))) break;
+      if (/^(descripcion|detalle)/.test(norm(todo))) continue;
+      vacias = 0;
+      let n = 0;
+      while (n < desc.length && mayusculas(desc[n].texto) && !VINETA.test(desc[n].texto)) n++;
+      const conFicha = n > 0 && desc.slice(n).some(l => VINETA.test(l.texto));
+      const num = (tc.match(/\d+(?:[.,]\d+)*/) || [''])[0];
+      const enColumna = junta(U);
+      const und = (enColumna.match(RE_UND_TXT) || tc.replace(num, ' ').match(RE_UND_TXT) || [enColumna.replace(/[^\p{L}\d. ]/gu, '').trim()])[0];
+      let item = (junta(I).match(/\d{1,3}/) || [''])[0];
+      if (I && (!item || (ultimoItem && Number(item) !== ultimoItem + 1 && Number(item) <= ultimoItem))) item = ultimoItem ? String(ultimoItem + 1) : item;
+      ultimoItem = Number(item) || ultimoItem;
+      const descripcion = (conFicha ? desc.slice(0, n) : desc).map(l => l.texto).join(' ');
+      if (!/\p{L}{3}/u.test(descripcion) && !num) continue;
+      filas.push({ item, descripcion, unidad: und, cantidad: num, pu: (junta(PU).match(/\d[\d.,]*/) || [''])[0], total: (junta(TO).match(/\d[\d.,]*/) || [''])[0],
+        detalle: conFicha ? puntosDeFicha(desc.slice(n), p.ancho) : [], pagina: ip, linea: Math.max(0, p.lineas.findIndex(l => (l.y0 + l.y1) / 2 > techo)),
+        celda: true, dudoso: !num || !/\p{L}{3}/u.test(descripcion), zonas: { desc: zona(D), cant: zona(Q), item: zona(I) } });
+    }
+    zonas.push({ x0: Math.min(D.x0, Q.x0, I ? I.x0 : D.x0) - tol, y0: D.y0 - tol, x1: Math.max(D.x1, Q.x1) + tol, y1: arriba + tol });
+  });
+  return { filas, zonas };
+}
+
+// Formularios "título a la izquierda, contenido a la derecha" (anexos y fichas en cuadros)
+let formularios = [];
+function leerFormularios() {
+  const pares = [];
+  paginas.forEach((p, ip) => {
+    if (!p.rayas) return;
+    const { celdas, palabras } = celdasDe(p), { zonas } = tablaDeCeldas(p, ip);
+    celdas.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0).forEach(c => {
+      if (c.texto.length > 70 || c.texto.replace(/[^\p{L}]/gu, '').length < 4 || c.x0 > p.ancho * 0.5) return;
+      if (zonas.some(z => c.w.every(w => dentro(w, z)))) return;
+      const der = palabras.filter(w => centroX(w) > c.x1 && centroY(w) > c.y0 && centroY(w) < c.y1);
+      if (!der.length) return;
+      pares.push({ etiqueta: c.texto, w: der, pagina: ip, linea: c.linea, borde: c.x1, y1: c.y1, partes: [{ p, w: der }] });
+    });
+  });
+  // Un cuadro que sigue en la página siguiente deja la casilla del título vacía
+  pares.forEach(f => {
+    const sig = paginas[f.pagina + 1];
+    if (!sig || !sig.rayas || sig.archivo !== paginas[f.pagina].archivo) return;
+    if (pares.some(o => o.pagina === f.pagina && o.y1 > f.y1 + 5 && Math.abs(o.borde - f.borde) < sig.ancho * 0.03)) return;
+    const { palabras } = celdasDe(sig);
+    const primera = palabras.filter(w => w.x0 > f.borde).sort((a, b) => a.y0 - b.y0)[0];
+    if (!primera) return;
+    const vacia = celdaDe(sig, f.borde - sig.ancho * 0.03, centroY(primera));
+    if (!vacia || Math.abs(vacia.x1 - f.borde) > sig.ancho * 0.03 || palabras.some(w => dentro(w, vacia))) return;
+    const resto = palabras.filter(w => centroX(w) > vacia.x1 && centroY(w) > vacia.y0 && centroY(w) < vacia.y1);
+    if (resto.length) f.partes.push({ p: sig, w: resto });
+  });
+  formularios = pares.map(f => ({ etiqueta: f.etiqueta, pagina: f.pagina, linea: f.linea,
+    valor: f.partes.map(x => parrafos(armarLineas(x.w).map(l => ({ ...l, texto: l.texto.replace(/[|\[\]_]+/g, ' ').trim(), ancho: x.p.ancho })).filter(l => l.texto))).join('\n').trim()
+      .replace(/^(?:[✓vVyY]\s*[—–\-]\s*|[✓yY]\s+(?=\p{Lu}))/gmu, '').replace(/^N[a0] aplica\W*$/gim, 'No aplica')
+  })).filter(f => f.valor.length > 1);
+}
+
+// Membretes, pies y firmas que se repiten en cada hoja: no son contenido
+function marcarRepetidos() {
+  const porArchivo = {};
+  paginas.forEach(p => (porArchivo[p.archivo] = porArchivo[p.archivo] || []).push(p));
+  Object.values(porArchivo).forEach(ps => {
+    ps.forEach(p => p.lineas.forEach(l => { l.rep = false; }));
+    if (ps.length < 3) return;
+    const borde = ps.map(p => p.lineas.filter(l => l.y1 < p.alto * 0.24 || l.y0 > p.alto * 0.76)
+      .map(l => { const c = compacto(l.texto), sin = c.replace(/\d/g, ''); return { l, y: l.y0 / p.alto, k: sin.length < 4 ? c : sin, corto: sin.length < 4 }; }));
+    const minimo = Math.max(3, Math.ceil(ps.length * 0.5));
+    borde.forEach((lista, i) => lista.forEach(x => {
+      if (x.k.length < 4) return;
+      const igual = o => Math.abs(o.y - x.y) < 0.06 && (x.corto ? o.k === x.k : Math.abs(o.k.length - x.k.length) <= x.k.length * 0.3 && distancia(o.k, x.k) <= Math.floor(x.k.length * 0.25));
+      if (borde.filter((otra, j) => j === i || otra.some(igual)).length >= minimo) x.l.rep = true;
+    }));
+    // Lo que rodea a un membrete o pie repetido (logos, firmas, sellos) tampoco es contenido
+    borde.forEach((lista, i) => {
+      const fijos = lista.filter(x => x.l.rep && x.k.length >= 15);
+      const arriba = Math.max(0, ...fijos.filter(x => x.y < 0.24).map(x => x.l.y0));
+      const abajo = Math.min(ps[i].alto, ...fijos.filter(x => x.y > 0.8).map(x => x.l.y0));
+      ps[i].lineas.forEach(l => { if (l.y0 < arriba || l.y0 > abajo) l.rep = true; });
+    });
+    // En hojas con cuadros, lo que queda debajo del cuadro, al pie, son firmas y sellos
+    ps.forEach(p => {
+      const largas = (p.rayas?.h || []).filter(s => s.b - s.a > p.ancho * 0.4);
+      if (largas.length < 2) return;
+      const fin = Math.max(...largas.map(s => s.y));
+      p.lineas.forEach(l => { if (fin > p.alto * 0.45 && l.y0 > Math.max(fin, p.alto * 0.76)) l.rep = true; });
+    });
+  });
+}
+
+// Características de cada bien escritas aparte con su número: "7. BROCA DE ACERO…"
+function fichasNumeradas() {
+  const re = /^\W{0,3}(\d{1,2})\s*[.)\-]\s*(\p{Lu}.{3,})$/u;
+  const fin = /^(presentacion|incluye imagen|modalidad de pago|sistema de entrega|imagen \d|lugar)/;
+  const trozos = [];
+  let abierto = null;
+  paginas.forEach((p, ip) => p.lineas.forEach(l => {
+    if (l.rep) return;
+    const t = l.texto.replace(/[|\[\]_]+/g, ' ').trim(), m = t.match(re);
+    if (m && mayusculas(m[2].replace(/\d+\s*(in|mm|cm|um|m|kg|g)(?!\p{L})|(?<!\p{L})(in|x|de)(?!\p{L})/gu, ''))) { trozos.push(abierto = { n: m[1], titulo: m[2], lineas: [], ancho: p.ancho, pagina: ip, abierto: true }); return; }
+    if (!abierto) return;
+    // La columna izquierda trae el nombre del cuadro; no es parte de la ficha
+    const sin = t.replace(/^(CARACTER[IÍ]STICAS|CANTIDAD|UNIDAD DE MEDIDA)\s+/u, '');
+    if (fin.test(norm(sin)) || abierto.lineas.length > 45) { abierto = null; return; }
+    if (!esRuido(l)) abierto.lineas.push({ ...l, texto: sin });
+  }));
+  const fichas = (a, b) => { const x = norm(a).match(/[a-z]{3,}/g) || [], y = compacto(b); return x.length ? x.filter(w => y.includes(w)).length / x.length : 0; };
+  materiales.forEach(m => {
+    if (m.erp || (m.detalle && m.detalle.length)) return;
+    const c = trozos.filter(t => t.lineas.length).map(t => ({ t, s: fichas(m.descripcion, t.titulo) + (t.n === String(m.item) ? 0.35 : 0) }))
+      .filter(x => x.s >= 0.75).sort((a, b) => b.s - a.s)[0];
+    if (c) m.detalle = puntosDeFicha(c.t.lineas, c.t.ancho);
+  });
+}
+
+// Frases completas del documento, para datos escritos en medio de un párrafo
+function oraciones() {
+  const parr = formularios.map(f => ({ texto: f.valor.replace(/\n/g, ' '), pagina: f.pagina, linea: f.linea }));
+  paginas.forEach((p, ip) => {
+    let u = null;
+    p.lineas.forEach((l, il) => {
+      if (l.rep) return;
+      if (tituloSeccion(l.texto)) { u = null; return; }
+      const t = l.texto.replace(/[|\[\]_]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!u || VINETA.test(t) || /[.:]$/.test(u.texto)) parr.push(u = { texto: t.replace(VINETA, ''), pagina: ip, linea: il });
+      else u.texto += ' ' + t;
+    });
+  });
+  return parr.flatMap(x => x.texto.split(/(?<=\.)\s+(?=\p{Lu})/u).map(t => ({ texto: t.trim(), pagina: x.pagina, linea: x.linea })));
 }
 
 /* =============== Extracción por reglas =============== */
@@ -594,7 +896,7 @@ function secciones() {
     p.lineas.forEach((l, il) => {
       const titulo = tituloSeccion(l.texto);
       if (titulo) lista.push(abierta = { titulo, nombre: titulo && l.texto.trim().replace(/^[^\p{L}]*([IVXKLl1|]{1,6}\b[.):\-–—\s]*)?/u, '').replace(/[\s:.]+$/, ''), archivo: p.archivo, pagina: ip, linea: il, cuerpo: [] });
-      else if (abierta && !esRuido(l) && abierta.cuerpo.length < 90) abierta.cuerpo.push({ texto: l.texto.trim(), x1: l.x1, ancho: p.ancho });
+      else if (abierta && !l.rep && !esRuido(l) && !/cantidad.{0,12}precio|pedida.{0,8}unitario/.test(norm(l.texto)) && abierta.cuerpo.length < 90) abierta.cuerpo.push({ texto: l.texto.trim(), x1: l.x1, ancho: p.ancho });
     });
   });
   return lista;
@@ -606,6 +908,7 @@ function menciones(claves) {
   paginas.forEach((p, ip) => {
     let hasta = -1;
     p.lineas.forEach((l, il) => {
+      if (l.rep) return;
       const propia = norm(l.texto), junto = propia + ' ' + norm(p.lineas[il + 1]?.texto || '');
       const aparece = claves.some(k => {
         const m = junto.match(new RegExp('(^|[^a-z0-9])' + escReg(k) + '(?![a-z0-9])'));
@@ -632,6 +935,7 @@ function tiempoMinimo(claves) {
     const frases = [];
     let abierta = null;
     p.lineas.forEach((l, il) => {
+      if (l.rep) return;
       const titulo = tituloSeccion(l.texto);
       if (titulo) { seccion = titulo; abierta = null; return; }
       l.texto.split(/(?<=[.;])\s+/).forEach((t, i, partes) => {
@@ -679,7 +983,14 @@ function detectarUbicacion() {
     }
     return nombres.find(n => partes.includes(n)) || '';
   };
-  const nDist = buscar(dists, 'dist', [/distrito\s*(de\s+|:\s*)/g, /municipalidad distrital de\s+/g]);
+  // "Lima-Lima-La Molina": departamento, provincia y distrito escritos seguidos
+  const guion = '\\s*[-–\\/]\\s*';
+  for (const t of [norm(direccion), texto]) {
+    const x = dists.filter(x => t.includes(norm(x.dist)) && new RegExp(escReg(norm(x.dep)) + guion + escReg(norm(x.prov)) + guion + escReg(norm(x.dist))).test(t))
+      .sort((a, b) => b.dist.length - a.dist.length)[0];
+    if (x) return { ...x, origen: 'Escrito así en el documento. Confírmalo.' };
+  }
+  const nDist = buscar(dists, 'dist', [/distrito\s*(de\s+|:\s*)/g, /municipalidad distrital de\s+/g, /localidad\s*(de\s+|:\s*)/g]);
   const nProv = buscar(provs, 'prov', [/provincia\s*(de\s+|:\s*)/g, /municipalidad provincial de\s+/g]);
   const nDep = buscar(deps.map(dep => ({ dep })), 'dep', [/departamento\s*(de\s+|:\s*)/g, /gobierno regional (de\s+|del\s+)?/g, /region\s*(de\s+|:\s*)/g]);
   if (!nDist && !nProv && !nDep) return { dep: '', prov: '', dist: '', origen: '' };
@@ -707,7 +1018,7 @@ function candidatos(campo) {
   const claves = reglas[campo.id].map(k => norm(k.trim())).filter(Boolean);
   if (campo.tipo === 'menciones') return menciones(claves);
   if (campo.tipo === 'tiempo') return tiempoMinimo(claves);
-  if (campo.tipo !== 'linea' && campo.tipo !== 'monto') secciones().forEach(s => {
+  if ((campo.tipo !== 'linea' || campo.id === 'objeto') && campo.tipo !== 'monto') secciones().forEach(s => {
     const orden = claves.findIndex(k => s.titulo.includes(k));
     if (orden < 0 || !s.cuerpo.length || (campo.excluye && s.titulo.includes(campo.excluye))) return;
     let cuerpo = s.cuerpo;
@@ -723,15 +1034,37 @@ function candidatos(campo) {
     if (campo.id === 'caracteristicas') cuerpo = cuerpo.filter(l => !leerFila(l.texto, true) &&
       !/descripcion de los bienes|descripcion.*cantidad|cantidad.*descripcion/.test(norm(l.texto)));
     if (!cuerpo.length) return;
-    const valor = campo.id === 'otros' ? s.nombre + ': ' + parrafos(cuerpo) : parrafos(cuerpo);
-    lista.push({ valor, puntos: 40 - orden, pagina: s.pagina, linea: s.linea });
+    let valor = parrafos(cuerpo);
+    if (campo.id === 'objeto') valor = valor.replace(/\n(?=\p{Ll})/gu, ' ').split('\n').slice(0, 4).join(' ').slice(0, 450);
+    lista.push({ valor, nombre: s.nombre, puntos: 40 - orden, pagina: s.pagina, linea: s.linea });
   });
-  // "Otros términos" reúne todas las secciones encontradas
-  if (campo.id === 'otros' && lista.length > 1) {
-    const orden = [...lista].sort((a, b) => a.pagina - b.pagina || a.linea - b.linea);
-    return [{ ...orden[0], valor: orden.map(c => c.valor).join('\n'), puntos: 40 }];
+  // Cuadros "título | contenido": son lo más fiable cuando existen
+  formularios.forEach(f => {
+    const n = norm(f.etiqueta);
+    let orden = claves.findIndex(k => n.includes(k));
+    if (orden < 0 && campo.id === 'conformidad' && /unidad|area/.test(n) && /conformidad/.test(norm(f.valor))) orden = 0;
+    if (orden < 0 || (campo.excluye && n.includes(campo.excluye)) || (campo.id === 'objeto' && f.valor.length < 20)) return;
+    if (campo.tipo === 'monto' && !RE_MONTO.test(f.valor)) return;
+    const valor = campo.tipo === 'monto' ? f.valor.match(RE_MONTO)[0] : campo.id === 'objeto' ? f.valor.replace(/\n/g, ' ').slice(0, 450) : f.valor;
+    lista.push({ valor, nombre: f.etiqueta, forma: true, puntos: 60 - orden, pagina: f.pagina, linea: f.linea });
+  });
+  if (campo.id === 'experiencia' || campo.id === 'similares') {
+    const si = campo.id === 'similares'
+      ? n => /similares/.test(n) && /se consider|similares a |bienes similares (los|las|:)|(ventas?|contrataciones?) de bienes similares/.test(n)
+      : n => /experiencia/.test(n) && /monto|contrat|facturad|minim|similar/.test(n);
+    const halladas = oraciones().filter(o => o.texto.length > 40 && si(norm(o.texto)));
+    if (halladas.length) lista.push({ ...halladas[0], valor: [...new Set(halladas.map(o => o.texto))].slice(0, campo.id === 'similares' ? 1 : 3).join('\n'), puntos: campo.id === 'similares' ? 45 : 30 });
+  }
+  // Estos datos reúnen todos los apartados que les corresponden
+  if (['otros','penalidades','responsabilidad'].includes(campo.id)) {
+    const cuadros = lista.filter(c => c.forma), grupo = cuadros.length ? cuadros : lista.filter(c => c.nombre);
+    if (grupo.length) {
+      const orden = [...grupo].sort((a, b) => a.pagina - b.pagina || a.linea - b.linea);
+      return [{ ...orden[0], valor: orden.map(c => orden.length > 1 || campo.id === 'otros' ? c.nombre + ': ' + c.valor : c.valor).join('\n'), puntos: 40 }];
+    }
   }
   paginas.forEach((p, ip) => p.lineas.forEach((l, il) => {
+    if (l.rep && campo.tipo !== 'linea') return;
     const n = norm(l.texto);
     let mejor = null;
     claves.forEach((k, orden) => {
@@ -771,7 +1104,8 @@ function candidatos(campo) {
           if (pg !== ip || !sig || sig.archivo !== p.archivo) break;
           pg++; j = 0; continue;
         }
-        const t = paginas[pg].lineas[j++].texto;
+        const { texto: t, rep: repetida } = paginas[pg].lineas[j++];
+        if (repetida) continue;
         if (/^\s*(p[aá]gina\s*)?\d{1,3}\s*$/i.test(t)) continue;
         if (esTitulo(t) && (partes.length || !titulo)) break;
         partes.push(t);
@@ -802,10 +1136,32 @@ function candidatos(campo) {
   return unicos.slice(0, 6);
 }
 
+// Encabezados con errores de OCR ("GARANTIA COMERClAL"): se comparan por parecido
+function candidatosAproximados(campo) {
+  const claves = reglas[campo.id].map(compacto).filter(k => k.length >= 8);
+  return secciones().filter(s => s.cuerpo.length && !(campo.excluye && s.titulo.includes(campo.excluye)) &&
+    claves.some(k => distancia(compacto(s.titulo), k) <= Math.floor(k.length / 8)))
+    .map(s => ({ valor: parrafos(s.cuerpo), puntos: 12, pagina: s.pagina, linea: s.linea }));
+}
+
 function extraer() {
   CAMPOS.forEach(c => {
     const previo = campos[c.id];
-    const cs = candidatos(c);
+    let cs = candidatos(c);
+    if (c.id === 'entidad') {
+      cs.forEach(x => { x.valor = x.valor.replace(/[^\p{L}\d.)]+$/u, ''); });
+      const texto = paginas.flatMap(p => p.lineas.map(l => l.texto)).join(' ');
+      const sigla = texto.match(/gob\.pe\/([a-z]{3,15})/i);
+      if (!cs.length && cab.empresa) cs = [{ valor: cab.empresa, puntos: 20, pagina: 0, linea: 0 }];
+      if (!cs.length && sigla) cs = [{ valor: sigla[1].toUpperCase(), puntos: 10, pagina: 0, linea: 0 }];
+    }
+    if (c.id === 'monto' && !cs.length && cab.total != null) cs = [{ valor: 'S/ ' + dinero(cab.total), puntos: 20, pagina: 0, linea: 0 }];
+    if (c.id === 'proceso' && !cs.length) {
+      const todo = archivos.map(a => a.name).join(' ') + ' ' + paginas.flatMap(p => p.lineas.map(l => l.texto)).join(' ');
+      const cod = todo.match(/(?<![A-Za-z])CM[-– ]?\d{1,6}[-– ]\d{4}(?:[-–][A-Z]{2,8}){0,2}/), tipo = todo.match(/contratos? menor(es)?|compra menor/i);
+      if (cod || tipo) cs = [{ valor: [tipo ? 'Contrato menor' : '', cod ? cod[0] : ''].filter(Boolean).join(' '), puntos: 10, pagina: 0, linea: 0 }];
+    }
+    if (!cs.length && !['menciones','tiempo','linea','monto'].includes(c.tipo)) cs = candidatosAproximados(c);
     if (previo && (previo.manual || previo.revisado)) { previo.candidatos = cs; return; }
     const m = cs[0];
     campos[c.id] = {
@@ -814,7 +1170,20 @@ function extraer() {
       manual: false, revisado: false
     };
   });
+  // Si cada bien trae su ficha en el cuadro, las características se arman desde ahí
+  const conFicha = materiales.filter(m => !m.erp && m.detalle && m.detalle.length), car = campos.caracteristicas;
+  if (conFicha.length && !car.manual && !car.revisado) Object.assign(car, {
+    valor: conFicha.map(m => `${m.item ? m.item + '. ' : ''}${m.descripcion}\n${m.detalle.map(d => d.t).join('\n')}`).join('\n\n'),
+    pagina: conFicha[0].pagina, linea: conFicha[0].linea, nivel: 'alta'
+  });
+  const piden = materiales.filter(m => !m.erp && (m.detalle || []).some(d => /ficha (tecnica|de calidad)/.test(norm(d.t))));
+  const fic = campos.fichas;
+  if (piden.length && !fic.manual && !fic.revisado) {
+    fic.valor = `Bienes que la piden en su ficha: ${piden.map(m => (m.item ? m.item + '. ' : '') + m.descripcion).join('; ')}\n${fic.valor}`.trim();
+    fic.nivel = 'alta';
+  }
   if (!ubic.manual) ubic = detectarUbicacion();
+  extraerIdentidad();
 }
 
 /* =============== Materiales =============== */
@@ -851,7 +1220,7 @@ function leerFila(texto, enTabla) {
 const UND_ERP = { BOL:'Bolsa', BL:'Bolsa', UND:'Unidad', UN:'Unidad', KG:'Kilogramo', M:'Metro', ML:'Metro', MT:'Metro', GL:'Galón', GLN:'Galón', LT:'Litro', PZA:'Pieza', JGO:'Juego', CJ:'Caja', RLL:'Rollo', PAR:'Par', M2:'m²', M3:'m³', BLD:'Balde', CIL:'Cilindro', PLG:'Plancha' };
 // El ERP imprime el Total y el Centro de costo (4 dígitos) pegados: 813.560466 = 813.56 + 0466.
 // Se separan probando qué corte hace que cantidad × precio = total.
-function leerFilaERP(texto, itemPrevio = '', cantCol = '') {
+function leerFilaERP(texto, itemPrevio = '', cantCol = '', ccPrevio = '') {
   const t = texto.replace(/[|[\]_]+/g, ' ').trim().split(/\s+/);
   let item = '';
   if (t.length > 1 && /^\d{1,3}$/.test(t[0]) && /^\d{4,7}$/.test(t[1])) item = t.shift();
@@ -873,6 +1242,10 @@ function leerFilaERP(texto, itemPrevio = '', cantCol = '') {
   if (precio != null) for (const k of [Math.max(0, dec.length - 4), 2, 3, 1, 0, 4]) {
     if (dec.length < k) continue;
     if (dec.slice(k).length <= 4 && cuadra(cant, precio, Number(ent + (k ? '.' + dec.slice(0, k) : '')))) { total = Math.round(cant * precio * 100) / 100; ccosto = dec.slice(k); break; }
+  }
+  // Si solo queda un número y no termina en el centro de costo conocido, es el precio: se perdió el total
+  if (total == null && nums.length === 1 && ccPrevio && dec.length > 2 && dec.slice(-ccPrevio.length) !== ccPrevio) {
+    precio = Number(pegado); total = Math.round(cant * precio * 100) / 100; ccosto = ccPrevio;
   }
   if (total == null) {
     const k = Math.max(2, dec.length - 4);
@@ -902,7 +1275,7 @@ function extraerCabecera() {
     if (nro) cab.nro = nro[1];
     ms.forEach((m, i) => {
       const clave = norm(m[1]).replace(/[^a-z]/g, ''), v = t.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : t.length).trim();
-      if (v && !cab[clave]) cab[clave] = v;
+      if (v && !cab[clave] && !/^(aprobad|revisad|preparad)[oa]/i.test(v)) cab[clave] = v;
     });
   });
   const todo = paginas.flatMap(q => q.lineas.map(l => l.texto)).join(' ');
@@ -920,6 +1293,7 @@ function extraerMateriales() {
   const manuales = materiales.filter(m => m.manual);
   const vistos = new Map();
   let bloque = null;
+  let ccosto = (paginas.flatMap(p => p.lineas.map(l => l.texto)).join(' ').match(/Centro de Costo\s*:?\s*(\d{4})(?!\d)/i) || [])[1] || '';
   paginas.forEach((p, ip) => {
     let colCant = null, ultimoNum = '', enTabla = false, tras = false, fallos = 0, previa = null, lineaPrevia = null;
     p.lineas.forEach((l, il) => {
@@ -937,7 +1311,8 @@ function extraerMateriales() {
         const cs = l.w.filter(q => /^\d+[.,]\d{1,3}$/.test(q.t)).sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - colCant) - Math.abs((b.x0 + b.x1) / 2 - colCant));
         if (cs[0] && Math.abs((cs[0].x0 + cs[0].x1) / 2 - colCant) < p.ancho * 0.07) cantCol = cs[0].t.replace(',', '.');
       }
-      let e = leerFilaERP(l.texto, ultimoNum, cantCol);
+      let e = leerFilaERP(l.texto, ultimoNum, cantCol, ccosto);
+      if (e && !ccosto && /^\d{4}$/.test(e.ccosto)) ccosto = e.ccosto;
       if (!e && /^\d{1,3}\s+\d{5,7}\s+\D/.test(l.texto.trim())) {
         // Fila del ERP mal leída: se conserva con la cantidad de su columna y se marca para revisar
         const tk = l.texto.trim().split(/\s+/), ni = tk.findIndex((w, i) => i > 1 && /\d/.test(w));
@@ -950,7 +1325,7 @@ function extraerMateriales() {
       }
       if (bloque) {
         // Ficha técnica que el ERP imprime debajo de cada ítem (sin cabecera ni firmas de la hoja)
-        if (tras && !esRuido(l) && l.y0 / p.alto < 0.86 && !/^commodit|rechazo total|pueda afectar|^(preparad|revisad|aprobad)[oa] por/.test(n)) bloque.detalle.push({ t: l.texto.trim(), x1: l.x1, ancho: p.ancho });
+        if (tras && !l.rep && !esRuido(l) && l.y0 / p.alto < 0.86 && !/^commodit|rechazo total|pueda afectar|^(preparad|revisad|aprobad)[oa] por/.test(n)) bloque.detalle.push({ t: l.texto.trim(), x1: l.x1, ancho: p.ancho });
         return;
       }
       if (/^\s*(sub\s?total|total|monto total|son:)/.test(n) || (esTitulo(l.texto) && !/\d\s*$/.test(l.texto))) {
@@ -971,7 +1346,19 @@ function extraerMateriales() {
     });
   });
   vistos.forEach(m => { if (m.detalle) m.cubso = (m.detalle.map(d => d.t).join(' ').match(/(?<!\d)(30\d{14})(?!\d)/) || [])[1] || ''; });
-  materiales = [...vistos.values(), ...manuales];
+  let lista = tablasPorCabecera([...vistos.values()]);
+  // Si hay cuadros con casillas, mandan sobre la lectura renglón por renglón
+  if (!lista.some(m => m.erp)) {
+    const unicas = new Map();
+    paginas.forEach((p, ip) => tablaDeCeldas(p, ip).filas.forEach(f => {
+      const clave = norm([f.item, f.descripcion, f.cantidad].join('|'));
+      if (!unicas.has(clave)) unicas.set(clave, f);
+    }));
+    const cuadros = [...unicas.values()];
+    if (cuadros.length && (cuadros.length >= 3 || cuadros.length >= lista.length)) lista = cuadros.map(({ zonas, ...f }) => f);
+  }
+  materiales = [...lista, ...manuales];
+  fichasNumeradas();
 }
 
 /* =============== Interfaz =============== */
@@ -1006,7 +1393,8 @@ function fila(c, editando = false) {
   const nodo = h('div', { className: 'dato', 'data-campo': c.id });
   const cambiar = edit => nodo.replaceWith(fila(c, edit));
   const nota = d.revisado ? ['alta','Revisado'] : !d.valor ? null : d.manual ? ['alta','Editado'] :
-    d.nivel === 'media' ? ['media','Por confirmar'] : d.nivel === 'baja' ? ['baja','Dudoso'] : null;
+    confianzaCampo(c.id) < UMBRAL || validar(c.id, d.valor) ? ['baja', `Revisar · ${Math.round(confianzaCampo(c.id) * 100)}%`] :
+    [confianzaCampo(c.id) < 0.8 ? 'media' : 'alta', `Confianza ${Math.round(confianzaCampo(c.id) * 100)}%`];
   let cuerpo;
   if (editando) {
     const otros = d.candidatos.filter(x => x.valor !== d.valor);
@@ -1037,6 +1425,102 @@ function fila(c, editando = false) {
       h('button', { onclick: () => cambiar(!editando) }, editando ? 'Listo' : 'Editar'),
       h('button', { className: d.revisado ? 'hecho' : '', title: 'Marcar como revisado', 'aria-pressed': String(d.revisado), onclick: () => { d.revisado = !d.revisado; cambiar(false); } }, '✓')));
   return nodo;
+}
+
+/* ---- Tablas con las columnas en cualquier orden: cada columna se ubica según su propia cabecera ---- */
+function tipoColumna(t) {
+  if (/^(descrip|detalle|denomina|concepto|articulo|producto|material|bien(es)?$)/.test(t)) return 'descripcion';
+  if (/^(cant|ctd|qty)/.test(t)) return 'cantidad';
+  if (/^(p?unit|pu$)/.test(t) || t === 'precio') return 'pu';
+  if (/^(unidad|und|um$|medida)/.test(t)) return 'unidad';
+  if (/^(total|importe|subtotal|parcial|monto)/.test(t)) return 'total';
+  if (/^(item|n$|no$|nro|num)/.test(t)) return 'item';
+  if (/^(codigo|cod$)/.test(t)) return 'codigo';
+  return '';
+}
+function columnas(l) {
+  const alto = l.y1 - l.y0, cols = [];
+  (l.w || []).forEach((w, i) => {
+    const t = compacto(w.t), u = cols[cols.length - 1], cerca = u && w.x0 - u.x1 < alto * 1.2;
+    let tipo = tipoColumna(t);
+    const sig = l.w[i + 1];
+    if (t === 'precio' && sig && compacto(sig.t) === 'total') tipo = 'total';
+    if (cerca && (!tipo || !u.tipo || tipo === u.tipo)) { u.x1 = w.x1; u.tipo = u.tipo || tipo; }
+    else if (t) cols.push({ tipo, x0: w.x0, x1: w.x1 });
+  });
+  return cols;
+}
+// Cabeceras en dos o tres renglones: se suman las palabras de las líneas pegadas que no tienen cifras
+function filasDeTabla(p, ip, il) {
+  const cab = p.lineas[il], alto = cab.y1 - cab.y0, cols = columnas(cab);
+  let fin = il, abajo = cab.y1, arriba = cab.y0;
+  [-1, -2, 1, 2].forEach(d => {
+    const l = p.lineas[il + d];
+    if (!l || /\d/.test(l.texto) || (d > 0 ? l.y0 - abajo : arriba - l.y1) > alto * 0.7) return;
+    const nuevas = columnas(l);
+    if (!nuevas.some(c => c.tipo)) return;
+    nuevas.forEach(c => {
+      const o = cols.find(x => c.x0 < x.x1 && c.x1 > x.x0);
+      if (!o) cols.push(c);
+      else { o.x0 = Math.min(o.x0, c.x0); o.x1 = Math.max(o.x1, c.x1); if (!o.tipo || (o.tipo === 'pu' && c.tipo === 'total')) o.tipo = c.tipo || o.tipo; }
+    });
+    if (d > 0) { fin = il + d; abajo = l.y1; } else arriba = l.y0;
+  });
+  cols.sort((a, b) => a.x0 - b.x0);
+  if (!['descripcion','cantidad'].every(t => cols.some(c => c.tipo === t))) return null;
+  // Límite entre columnas; la descripción se lleva el espacio libre a sus lados
+  const limites = cols.slice(1).map((der, i) => {
+    const izq = cols[i];
+    if (der.tipo === 'descripcion') return izq.x1 + alto * 0.8;
+    if (izq.tipo === 'descripcion') return der.x0 - alto * 0.8;
+    return (izq.x1 + der.x0) / 2;
+  });
+  const filas = [];
+  let previa = null, yPrevia = abajo, pendiente = '', fallos = 0;
+  for (let j = fin + 1; j < p.lineas.length && fallos < 4; j++) {
+    const l = p.lineas[j];
+    if (/^\s*(sub\s?total|total|monto total|son\b)/.test(norm(l.texto)) || tituloSeccion(l.texto) && !/\d/.test(l.texto)) break;
+    const celdas = {};
+    (l.w || []).forEach(w => {
+      const x = (w.x0 + w.x1) / 2;
+      let k = 0; while (k < limites.length && x > limites[k]) k++;
+      const tipo = cols[k].tipo;
+      if (tipo && !/^(S\/\.?|\|)$/.test(w.t)) celdas[tipo] = ((celdas[tipo] || '') + ' ' + w.t.replace(/^S\/\.?|\|/g, '')).trim();
+    });
+    const cerca = l.y0 - yPrevia < alto * 1.6, desc = celdas.descripcion || '';
+    if (celdas.cantidad && RE_NUM.test(celdas.cantidad)) {
+      const descripcion = (pendiente + ' ' + desc).trim();
+      previa = { item: celdas.item || '', codigo: celdas.codigo || '', descripcion, unidad: celdas.unidad || '', cantidad: celdas.cantidad,
+        pu: celdas.pu || '', total: celdas.total || '', pagina: ip, linea: j, dudoso: !/\p{L}{3}/u.test(descripcion) };
+      filas.push(previa); pendiente = ''; yPrevia = l.y1; fallos = 0;
+    } else if (desc && Object.keys(celdas).length === 1 && cerca) {
+      if (previa) previa.descripcion += ' ' + desc; else pendiente += ' ' + desc;
+      yPrevia = l.y1;
+    } else { previa = null; fallos++; }
+  }
+  const orden = cols.map(c => c.tipo);
+  const antes = (a, b) => orden.includes(a) && orden.includes(b) && orden.indexOf(a) < orden.indexOf(b);
+  const reordenada = antes('cantidad','descripcion') || antes('unidad','descripcion') || antes('pu','cantidad') || antes('total','cantidad') || antes('total','pu');
+  return { filas, reordenada };
+}
+// Se usa cuando las columnas vienen en otro orden o la lectura por renglones no encontró nada
+function tablasPorCabecera(base) {
+  let lista = base;
+  paginas.forEach((p, ip) => {
+    if (lista.some(m => m.pagina === ip && m.erp)) return;
+    p.lineas.forEach((l, il) => {
+      const n = norm(l.texto);
+      if (l.texto.length >= 130 || !/cant|ctd/.test(n)) return;
+      const t = filasDeTabla(p, ip, il);
+      if (!t || !t.filas.length) return;
+      const previas = lista.filter(m => m.pagina === ip && m.linea > il);
+      if (previas.length && !t.reordenada) return;
+      const clave = m => norm([m.descripcion, m.cantidad, m.pu, m.total].join('|'));
+      const resto = lista.filter(m => !previas.includes(m));
+      lista = [...resto, ...t.filas.filter(f => !resto.some(m => clave(m) === clave(f)))];
+    });
+  });
+  return lista.sort((a, b) => a.pagina - b.pagina || a.linea - b.linea);
 }
 
 const idFicha = m => 'ficha-' + m.item + '-' + m.codigo;
@@ -1232,7 +1716,7 @@ function bloqueUbicacion() {
 function vResumen(v) {
   const flojas = paginas.map((p, i) => [p, i]).filter(([p]) => p.metodo === 'ocr' && p.calidad < 70);
   const informe = h('div', { className: 'informe' },
-    portada(), bloqueArea(),
+    portada(), bloqueArea(), bloqueIdentidad(),
     flojas.length ? h('div', { className: 'caja' }, h('b', { className: 'media' }, 'Páginas con lectura dudosa, revísalas: '),
       flojas.map(([p, i]) => h('button', { className: 'ficha', onclick: () => irA(i) }, `${nombrePagina(p)} (${p.calidad}%)`))) : null);
   SECCIONES.forEach(([titulo, ids], n) => {
@@ -1385,6 +1869,220 @@ function vEntrenar(v) {
     })));
 }
 
+/* =============== Capa semántica: identificación, validación, confianza y evidencia =============== */
+const UMBRAL = 0.6; // por debajo de esto el JSON entrega null
+const IDENT = [
+  { id:'ruc', titulo:'RUC', tipo:'ruc', claves:['numero de ruc','nro de ruc','ruc n','registro unico de contribuyentes','registro unico del contribuyente','ruc'] },
+  { id:'ruc_proveedor', titulo:'RUC del proveedor o destinatario', tipo:'ruc', claves:[] },
+  { id:'razon_social', titulo:'Razón social', tipo:'razon', claves:['razon social','denominacion social','nombre o razon social','nombre de la empresa','nombre de empresa','nombre de la entidad'] },
+  { id:'fecha_emision', titulo:'Fecha de emisión', tipo:'fecha', claves:['fecha de emision','fecha emision','emitido el','fecha de publicacion','fecha del requerimiento','fecha'] },
+  { id:'importe_total', titulo:'Importe total', tipo:'importe', claves:['importe total','monto total','total a pagar','valor referencial','cuantia de la contratacion','valor estimado','precio total','total s/','importe'] }
+];
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
+
+// Distancia de edición, para reconocer etiquetas con errores de OCR
+function distancia(a, b) {
+  let fila = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = fila[0]; fila[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = fila[j];
+      fila[j] = Math.min(fila[j] + 1, fila[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = t;
+    }
+  }
+  return fila[b.length];
+}
+const compacto = t => norm(t).replace(/[^a-z0-9]/g, '');
+// Devuelve dónde termina la etiqueta dentro de la línea y si la coincidencia es exacta
+function hallarEtiqueta(texto, clave) {
+  const palabras = [...texto.matchAll(/\S+/g)], k = compacto(clave), n = clave.split(' ').length;
+  const permitido = k.length >= 8 ? Math.floor(k.length / 8) : 0;
+  let mejor = null;
+  for (let i = 0; i < palabras.length; i++) for (let largo = Math.max(1, n - 1); largo <= n + 1 && i + largo <= palabras.length; largo++) {
+    const ult = palabras[i + largo - 1];
+    const trozo = texto.slice(palabras[i].index, ult.index + ult[0].length);
+    const pegado = trozo.match(/^([^:]*:)/);              // "RUC:20123…" sin espacio
+    const t = compacto(pegado ? pegado[1] : trozo);
+    const d = Math.abs(t.length - k.length) > permitido ? 99 : distancia(t, k);
+    if (d <= permitido && (!mejor || d < mejor.d)) mejor = { d, ini: palabras[i].index, fin: palabras[i].index + (pegado ? pegado[1].length : trozo.length) };
+  }
+  return mejor;
+}
+
+function rucValido(r) {
+  if (!/^(10|15|16|17|20)\d{9}$/.test(r)) return false;
+  const suma = [5,4,3,2,7,6,5,4,3,2].reduce((a, w, i) => a + w * Number(r[i]), 0);
+  return (11 - suma % 11) % 10 === Number(r[10]);
+}
+function leerFecha(t) {
+  const n = norm(t);
+  let m = n.match(/(?<!\d)(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4}|\d{2})(?!\d)/), d, mes, a;
+  if (m) [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  else {
+    m = n.match(new RegExp('(?<!\\d)(\\d{1,2})\\s+de\\s+(' + MESES.join('|') + '|septiembre)\\s+(?:de[l]?\\s+)?(\\d{4})'));
+    if (!m) return null;
+    [d, mes, a] = [Number(m[1]), MESES.indexOf(m[2].replace('septiembre', 'setiembre')) + 1, Number(m[3])];
+  }
+  if (a < 100) a += 2000;
+  const f = new Date(a, mes - 1, d);
+  if (a < 1990 || a > 2100 || f.getMonth() !== mes - 1 || f.getDate() !== d) return null;
+  return `${String(d).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${a}`;
+}
+const RE_RAZON = /\p{Lu}[\p{L}\d&.,'\- ]{2,80}?\s(?:S\.?\s?A\.?\s?C\.?|E\.?\s?I\.?\s?R\.?\s?L\.?|S\.?\s?R\.?\s?L\.?|S\.?\s?A\.?\s?A\.?|S\.\s?A\.)(?![\p{L}])/u;
+// Extrae de un texto un valor del tipo pedido; null si no hay
+function valorDe(tipo, t, conEtiqueta) {
+  if (tipo === 'ruc') {
+    const m = t.match(/(?<![\p{L}\d])[12][\dOoIl]{10}(?![\p{L}\d])/u);
+    if (!m) return null;
+    const v = m[0].replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+    return { valor: v, valido: rucValido(v) };
+  }
+  if (tipo === 'fecha') { const v = leerFecha(t); return v ? { valor: v, valido: true } : null; }
+  if (tipo === 'importe') {
+    const m = t.match(RE_MONTO) || (conEtiqueta && t.match(/(?<![\d\/])\d{1,3}(?:[ ,.]?\d{3})*[.,]\d{2}(?!\d)/));
+    const v = m ? numero(m[0]) : null;
+    return v > 0 ? { valor: v, valido: true, moneda: /US\s?\$|^\$/.test(m[0]) ? 'USD' : 'PEN' } : null;
+  }
+  const m = t.match(RE_RAZON);
+  if (m) return { valor: m[0].trim(), valido: true };
+  const libre = t.replace(/^[\s:.\-|]+/, '').split(/\s{3,}|\bRUC\b/i)[0].trim();
+  return conEtiqueta && /^\p{Lu}[\p{L}\d .,&'\-]{5,}$/u.test(libre) ? { valor: libre, valido: false } : null;
+}
+
+// La etiqueta puede tener el valor al lado, debajo (formularios y tablas) o no existir
+function candidatosIdent(def) {
+  const lista = [];
+  paginas.forEach((p, ip) => p.lineas.forEach((l, il) => {
+    const texto = l.texto.normalize('NFC');
+    const calidad = p.metodo === 'ocr' ? 0.75 + 0.25 * Math.min(1, (l.conf ?? p.calidad ?? 80) / 90) : 1;
+    const agregar = (v, base, fragmento, orden = 0) => {
+      let c = (base - Math.min(0.09, orden * 0.01)) * calidad;
+      if (!v.valido) c = def.tipo === 'ruc' ? Math.min(c, 0.35) : c - 0.15;
+      lista.push({ ...v, confianza: c, pagina: ip, linea: il, fragmento, rol: def.tipo === 'ruc' ? rolDe(p, il) : '' });
+    };
+    let etiquetada = false;
+    def.claves.forEach((k, orden) => {
+      if (etiquetada) return;
+      const e = hallarEtiqueta(texto, k);
+      if (!e) return;
+      etiquetada = true;
+      // "Fecha requerida", "fecha límite"… no son la fecha de emisión
+      if (k === 'fecha' && /^\s*(requerid|l[ií]mite|m[aá]xim|de\s|del\s|inicio|fin\b|entrega|vencim)/i.test(texto.slice(e.fin))) return;
+      const base = e.d ? 0.82 : 0.96;
+      const v = valorDe(def.tipo, texto.slice(e.fin), true);
+      if (v) { agregar(v, base, texto, orden); return; }
+      // Debajo de la etiqueta, en la misma columna
+      const w = l.w || [], inicio = w.length ? w[Math.min(w.length - 1, texto.slice(0, e.ini).split(/\s+/).filter(Boolean).length)].x0 : null;
+      for (let j = il + 1; j <= il + 2 && j < p.lineas.length; j++) {
+        const sig = p.lineas[j];
+        const debajo = inicio != null && sig.w ? sig.w.filter(q => q.x1 > inicio - p.ancho * 0.03 && q.x0 < inicio + p.ancho * 0.35).map(q => q.t).join(' ') : sig.texto;
+        const u = valorDe(def.tipo, debajo, true);
+        if (u) { agregar(u, base - 0.14, texto + ' / ' + sig.texto, orden); break; }
+      }
+    });
+    // Sin etiqueta: solo valores que se reconocen por sí mismos
+    if (!etiquetada && (def.tipo === 'ruc' || def.tipo === 'razon')) {
+      const v = valorDe(def.tipo, texto, false);
+      if (v) agregar(v, def.tipo === 'ruc' ? 0.7 : 0.55, texto);
+    }
+  }));
+  return lista;
+}
+
+// ¿De quién es este RUC? Se mira la propia línea y las dos anteriores, de la más cercana a la más lejana
+function rolDe(p, il) {
+  for (let j = il; j >= Math.max(0, il - 2); j--) {
+    const n = norm(p.lineas[j].texto);
+    if (/proveedor|postor|contratista|senor|cliente|adquiriente|destinatario|dirigido a/.test(n)) return 'proveedor';
+    if (/entidad|emisor|municipalidad|gobierno|hospital|universidad|ministerio/.test(n)) return 'emisor';
+  }
+  return '';
+}
+
+function ordenarCandidatos(lista) {
+  lista.sort((a, b) => b.confianza - a.confianza || a.pagina - b.pagina);
+  const unicos = lista.filter((c, i) => lista.findIndex(x => x.valor === c.valor) === i);
+  // Dos valores distintos igual de probables: no se puede decidir solo
+  if (unicos[1] && unicos[0].confianza - unicos[1].confianza < 0.04) unicos[0] = { ...unicos[0], confianza: unicos[0].confianza - 0.35, ambiguo: true };
+  return unicos.slice(0, 5);
+}
+
+function extraerIdentidad() {
+  IDENT.forEach(def => {
+    if (ident[def.id]?.manual) return;
+    let todos = candidatosIdent(def.tipo === 'ruc' ? IDENT[0] : def);
+    // El RUC principal es el del emisor; el del proveedor va aparte
+    if (def.tipo === 'ruc') todos = todos.filter(c => (c.rol === 'proveedor') === (def.id === 'ruc_proveedor'));
+    if (def.id === 'ruc' && todos.some(c => c.rol === 'emisor')) todos = todos.filter(c => c.rol === 'emisor');
+    const cs = ordenarCandidatos(todos), m = cs[0];
+    ident[def.id] = m ? { ...m, candidatos: cs } : { valor: null, confianza: 0, pagina: null, linea: null, fragmento: '', candidatos: [] };
+  });
+}
+
+// Comprueba formato y coherencia; devuelve el problema o ''
+function validar(id, valor) {
+  if (!valor) return '';
+  if (id.startsWith('ruc')) return rucValido(String(valor)) ? '' : 'El dígito verificador del RUC no coincide.';
+  if (id === 'fecha_emision') return leerFecha(String(valor)) ? '' : 'La fecha no es válida.';
+  if (id === 'importe_total' || id === 'monto') return numero(valor) > 0 ? '' : 'No es un importe válido.';
+  if (id === 'plazo') return /\d\s*\)?\s*(d[ií]as?|semanas?|mes(es)?|años?|horas)|inmediat/i.test(valor) ? '' : 'No indica una duración.';
+  if (id === 'garantiacom') return /\d\s*\)?\s*(d[ií]as?|mes(es)?|años?)|no corresponde|no aplica/i.test(valor) ? '' : 'No indica una duración.';
+  return '';
+}
+function confianzaCampo(id) {
+  const d = campos[id];
+  if (!d || !d.valor) return 0;
+  if (d.manual || d.revisado) return 1;
+  let c = { alta: 0.92, media: 0.7, baja: 0.45, nada: 0 }[d.nivel] ?? 0;
+  const p = paginas[d.pagina];
+  if (p && p.metodo === 'ocr') c *= 0.7 + 0.3 * Math.min(1, (p.lineas[d.linea]?.conf ?? p.calidad) / 90);
+  if (validar(id, d.valor)) c = Math.min(c, 0.45);
+  return Math.round(c * 100) / 100;
+}
+
+// Salida uniforme: siempre las mismas claves; null si no se encontró o no es seguro
+function resultadoJSON() {
+  const r = { version: 1, archivos: archivos.map(a => a.name), datos: {}, confianza: {}, evidencia: {}, revisar: {}, ubicacion: {}, bienes: [] };
+  const prueba = (i, l, fragmento) => i == null || !paginas[i] ? null :
+    { archivo: paginas[i].archivo, pagina: paginas[i].num, fragmento: (fragmento || paginas[i].lineas[l]?.texto || '').slice(0, 300) };
+  const poner = (id, valor, conf, ev, problema) => {
+    const seguro = valor != null && valor !== '' && conf >= UMBRAL && !problema;
+    r.datos[id] = seguro ? valor : null;
+    r.confianza[id] = Math.round(conf * 100) / 100;
+    r.evidencia[id] = valor ? ev : null;
+    if (valor && !seguro) r.revisar[id] = { sugerencia: valor, motivo: problema || 'Confianza baja' };
+  };
+  IDENT.forEach(def => { const d = ident[def.id]; poner(def.id, d.valor, d.manual ? 1 : d.confianza, prueba(d.pagina, d.linea, d.fragmento), validar(def.id, d.valor)); });
+  CAMPOS.forEach(c => { const d = campos[c.id]; poner(c.id, d.valor, confianzaCampo(c.id), prueba(d.pagina, d.linea), d.manual || d.revisado ? '' : validar(c.id, d.valor)); });
+  ['dep','prov','dist'].forEach((k, i) => { r.ubicacion[['departamento','provincia','distrito'][i]] = ubic[k] || null; });
+  r.bienes = materiales.map(m => {
+    const q = numero(m.cantidad), u = numero(m.pu), t = numero(m.total);
+    return { item: m.item || null, codigo: m.codigo || null, descripcion: m.descripcion || null, cantidad: q, unidad: m.unidad || null, precio_unitario: u, total: t,
+      requiere_revision: !!m.dudoso || q == null || !(q > 0) || (u != null && t != null && !cuadra(q, u, t)), evidencia: prueba(m.pagina, m.linea) };
+  });
+  return r;
+}
+
+function bloqueIdentidad() {
+  const filas = IDENT.map(def => {
+    const d = ident[def.id], problema = validar(def.id, d.valor), conf = d.manual ? 1 : d.confianza;
+    const estado = h('span', { className: 'nota' });
+    const marcar = () => {
+      const c = d.manual ? 1 : conf, mal = validar(def.id, d.valor);
+      estado.className = 'nota ' + (!d.valor ? 'nada' : mal || c < UMBRAL ? 'baja' : c < 0.8 ? 'media' : 'alta');
+      estado.textContent = !d.valor ? 'No encontrado' : mal || `${d.manual ? 'Editado' : 'Confianza ' + Math.round(c * 100) + '%'}${c < UMBRAL ? ' · revisar' : ''}`;
+    };
+    marcar();
+    return h('div', { className: 'dato', 'data-ident': def.id }, h('h3', {}, def.titulo, estado),
+      h('div', {}, h('input', { value: d.valor ?? '', placeholder: 'No se encontró en el texto leído', 'aria-label': def.titulo, style: 'width:100%',
+        oninput: e => { d.valor = e.target.value.trim() || null; d.manual = true; marcar(); } }),
+        d.fragmento ? h('div', { className: 'suave' }, '«' + d.fragmento.slice(0, 160) + '»') : null),
+      h('div', { className: 'acciones' }, d.pagina != null ? h('button', { onclick: () => irA(d.pagina, d.linea) }, nombrePagina(paginas[d.pagina])) : null));
+  });
+  return h('details', { className: 'bloque', open: IDENT.some(def => ident[def.id].valor) }, h('summary', {}, 'Identificación del documento'), filas);
+}
+
 /* =============== Excel =============== */
 async function exportarExcel() {
   try {
@@ -1415,6 +2113,11 @@ async function exportarExcel() {
       });
     });
     hoja('Resumen', filas, [26, 30, 90, 28, 10]);
+    const json = resultadoJSON();
+    hoja('Identificación', [['Dato','Valor','Confianza','Página','Fragmento'], ...IDENT.map(def => {
+      const ev = json.evidencia[def.id];
+      return [def.titulo, ident[def.id].valor ?? 'No se encontró', json.confianza[def.id], ev ? ev.pagina : '', ev ? ev.fragmento : ''];
+    })], [20, 45, 12, 9, 90]);
     XLSX.writeFile(libro, 'licitacion.xlsx');
   } catch (err) { alert('No se pudo crear el Excel: ' + err.message); }
 }
@@ -1435,11 +2138,12 @@ $('archivos').onchange = e => elegir(e.target.files);
 $('btnLeer').onclick = leerDocumentos;
 $('btnCancelar').onclick = () => { cancelado = true; $('estado').textContent = 'Cancelando al terminar la página actual…'; };
 $('btnExcel').onclick = exportarExcel;
+$('btnJson').onclick = () => descargar('licitacion.json', JSON.stringify(resultadoJSON(), null, 2));
 $('btnNuevo').onclick = () => {
   if (!confirm('Se perderán los datos de este análisis que no hayas descargado. ¿Continuar?')) return;
-  paginas = []; campos = {}; materiales = []; ubic = {}; cab = {}; consulta = ''; dibujo++;
+  paginas = []; campos = {}; materiales = []; ubic = {}; cab = {}; ident = {}; consulta = ''; dibujo++;
   elegir([]); $('archivos').value = '';
-  $('panel').hidden = true; $('inicio').hidden = false; $('btnExcel').hidden = $('btnNuevo').hidden = true;
+  $('panel').hidden = true; $('inicio').hidden = false; $('btnExcel').hidden = $('btnJson').hidden = $('btnNuevo').hidden = true;
 };
 window.addEventListener('beforeunload', e => { if (paginas.length) e.preventDefault(); });
 </script>

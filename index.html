@@ -216,7 +216,7 @@ const CAMPOS = [
   ['similares','Bienes similares','bloque',['se consideran bienes similares','bienes similares','similares a los siguientes']],
   ['requisitos','Requisitos del proveedor','bloque',['requisitos del proveedor','requisitos del postor','perfil del proveedor','requisitos del contratista','condiciones del proveedor','proveedor y/o','perfil del postor','requisitos de calificacion','documentos para la admision de la oferta','documentos de presentacion obligatoria','habilitacion']],
   ['pago','Forma de pago','plazo',['forma y condiciones de pago','forma de pago','condiciones de pago','plazo de pago','plazo para el pago']],
-  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto','periodo de garantia','tiempo de garantia']],
+  ['garantiacom','Garantía comercial','bloque',['garantia comercial','garantia del fabricante','garantia del bien','garantia del producto','periodo de garantia','tiempo de garantia','garantia'],'fiel'],
   ['responsabilidad','Vicios ocultos y reposición','bloque',['responsabilidad del proveedor','responsabilidad del contratista','vicios ocultos','reposicion']],
   ['penalidades','Penalidades','bloque',['penalidades por mora','penalidad por mora','penalidades','penalidad','otras penalidades','forma de calculo']],
   ['fichas','Fichas técnicas y de calidad','menciones',['ficha tecnica','fichas tecnicas','ficha de calidad','ficha de producto','ficha del producto','certificado de calidad','certificado de analisis','certificado de garantia','carta de garantia','certificado de ensayo','certificado de conformidad','ficha de seguridad','protocolo de analisis','protocolo de pruebas','hoja de seguridad','hoja msds','msds','registro sanitario']],
@@ -224,8 +224,8 @@ const CAMPOS = [
   ['entidad','Entidad','linea',['entidad convocante','nombre de la entidad','municipalidad','gobierno regional','ministerio de','unidad ejecutora','universidad nacional','hospital']],
   ['proceso','Procedimiento','linea',['nomenclatura','licitacion publica','adjudicacion simplificada','concurso publico','subasta inversa','comparacion de precios','contratacion directa']],
   ['monto','Monto total','monto',['valor referencial','cuantia de la contratacion','valor estimado','cuantia','monto total','presupuesto base','importe total','total a pagar']],
-  ['garantias','Otras garantías','bloque',['garantia de fiel cumplimiento','garantias','carta fianza','garantia'],'comercial'],
-  ['conformidad','Conformidad','bloque',['conformidad de los bienes','conformidad de la prestacion','conformidad'],'pago'],
+  ['garantias','Otras garantías','bloque',['garantia de fiel cumplimiento','garantias','carta fianza'],'comercial'],
+  ['conformidad','Conformidad','bloque',['unidad organizacional que otorgara la conformidad','conformidad de los bienes','conformidad de la prestacion','conformidad']],
   ['adelantos','Adelantos','bloque',['adelantos','adelanto directo','adelanto']],
   ['cronograma','Cronograma','bloque',['cronograma del procedimiento','calendario del procedimiento','cronograma']],
   ['otros','Otros términos','bloque',['prestaciones accesorias','acondicionamiento','reglamentos tecnicos','sistema de contratacion','modalidad de pago','vigencia del contrato','vigencia de la oferta']]
@@ -673,7 +673,7 @@ function celdasDe(p) {
   return { celdas, palabras };
 }
 
-const VINETA = /^(?:[•·▪●■✓➢>*\-–−]|co|o|e|©|°)\s+(?=[\p{Lu}\d¿(])/u;
+const VINETA = /^(?:[•·▪●■✓➢>*\-–−√]|co|o|e|©|°|Y|v|Y[”"'])\s+(?=[\p{Lu}\d¿(])/u;
 // Une los renglones partidos y deja cada viñeta como un punto de la ficha
 function puntosDeFicha(lineas, ancho) {
   const r = [];
@@ -777,11 +777,27 @@ function leerFormularios() {
 }
 
 // Membretes, pies y firmas que se repiten en cada hoja: no son contenido
+const PALABRAS_CAB = ['descripcion','cantidad','precio','total','unitario','pedida','contable','centro','costo','cuenta','und','item'];
+function esCabeceraTabla(t) {
+  const n = norm(t), hits = PALABRAS_CAB.filter(w => n.includes(w)).length;
+  return hits >= 4 || (hits >= 3 && /descripcion/.test(n) && /cant/.test(n));
+}
+function sigueCabecera(t) {
+  const w = norm(t).split(/\s+/).filter(Boolean);
+  return w.length <= 6 && w.filter(x => /pedida|unitario|contable|^tiv$|activ|total|precio|cuenta/.test(x)).length >= 2;
+}
 function marcarRepetidos() {
   const porArchivo = {};
   paginas.forEach(p => (porArchivo[p.archivo] = porArchivo[p.archivo] || []).push(p));
   Object.values(porArchivo).forEach(ps => {
     ps.forEach(p => p.lineas.forEach(l => { l.rep = false; }));
+    // La cabecera de la tabla que se repite en cada hoja ensucia los apartados que cambian de página
+    const conCab = ps.filter(p => p.lineas.some(l => esCabeceraTabla(l.texto)));
+    if (conCab.length >= 2) conCab.forEach(p => p.lineas.forEach((l, i) => {
+      if (!esCabeceraTabla(l.texto)) return;
+      l.rep = true;
+      const s = p.lineas[i + 1]; if (s && sigueCabecera(s.texto)) s.rep = true;
+    }));
     if (ps.length < 3) return;
     const borde = ps.map(p => p.lineas.filter(l => l.y1 < p.alto * 0.24 || l.y0 > p.alto * 0.76)
       .map(l => { const c = compacto(l.texto), sin = c.replace(/\d/g, ''); return { l, y: l.y0 / p.alto, k: sin.length < 4 ? c : sin, corto: sin.length < 4 }; }));
@@ -817,7 +833,8 @@ function fichasNumeradas() {
   paginas.forEach((p, ip) => p.lineas.forEach(l => {
     if (l.rep) return;
     const t = l.texto.replace(/[|\[\]_]+/g, ' ').trim(), m = t.match(re);
-    if (m && mayusculas(m[2].replace(/\d+\s*(in|mm|cm|um|m|kg|g)(?!\p{L})|(?<!\p{L})(in|x|de)(?!\p{L})/gu, ''))) { trozos.push(abierto = { n: m[1], titulo: m[2], lineas: [], ancho: p.ancho, pagina: ip, abierto: true }); return; }
+    // Los títulos van en secuencia (1, 2, 3…): un "3." que el OCR inventa donde había una viñeta no abre otra ficha
+    if (m && (!abierto || Number(m[1]) === Number(abierto.n) + 1) && mayusculas(m[2].replace(/\d+\s*(in|mm|cm|um|m|kg|g)(?!\p{L})|(?<!\p{L})(in|x|de)(?!\p{L})/gu, ''))) { trozos.push(abierto = { n: m[1], titulo: m[2], lineas: [], ancho: p.ancho, pagina: ip, abierto: true }); return; }
     if (!abierto) return;
     // La columna izquierda trae el nombre del cuadro; no es parte de la ficha
     const sin = t.replace(/^(CARACTER[IÍ]STICAS|CANTIDAD|UNIDAD DE MEDIDA)\s+/u, '');
@@ -826,7 +843,7 @@ function fichasNumeradas() {
   }));
   const fichas = (a, b) => { const x = norm(a).match(/[a-z]{3,}/g) || [], y = compacto(b); return x.length ? x.filter(w => y.includes(w)).length / x.length : 0; };
   materiales.forEach(m => {
-    if (m.erp || (m.detalle && m.detalle.length)) return;
+    if (m.erp || (m.detalle && m.detalle.length >= 3)) return;
     const c = trozos.filter(t => t.lineas.length).map(t => ({ t, s: fichas(m.descripcion, t.titulo) + (t.n === String(m.item) ? 0.35 : 0) }))
       .filter(x => x.s >= 0.75).sort((a, b) => b.s - a.s)[0];
     if (c) m.detalle = puntosDeFicha(c.t.lineas, c.t.ancho);
@@ -846,7 +863,7 @@ function oraciones() {
       else u.texto += ' ' + t;
     });
   });
-  return parr.flatMap(x => x.texto.split(/(?<=\.)\s+(?=\p{Lu})/u).map(t => ({ texto: t.trim(), pagina: x.pagina, linea: x.linea })));
+  return parr.flatMap(x => x.texto.split(/(?<=\.)(?<!\b(?:Av|Jr|Sr|Sra|Dr|Dra|Ing|Mg|Art|Arts|Inc|Nro|Nº|N°|Lic|Arq|Urb|Mz|Lt|Prol|Psje|Tel|Ref|Ca)\.)\s+(?=\p{Lu})/u).map(t => ({ texto: t.trim(), pagina: x.pagina, linea: x.linea })));
 }
 
 /* =============== Extracción por reglas =============== */
@@ -862,7 +879,7 @@ function esTitulo(t) {
 function tituloSeccion(texto) {
   const t = texto.trim();
   const m = t.match(/^[^\p{L}\d]{0,3}((?:[IVXKLl1|]{1,6}|\d{1,2}(?:\.\d{1,2}){0,3})(?:\s*[.):\-–—]+\s*|\s+))?(.+)$/u);
-  if (!m) return null;
+  if (!m || (!m[1] && /:\s*$/.test(t))) return null;
   const resto = m[2].replace(/^[\s\-–—.]+/, '').replace(/[\s:.]+$/, '');
   const letras = resto.replace(/[^\p{L}]/gu, '');
   if (letras.length < 6 || resto.length > 90 || /\d{2}/.test(resto)) return null;
@@ -874,7 +891,7 @@ function tituloSeccion(texto) {
 
 const esRuido = l => l.texto.replace(/[^\p{L}\d]/gu, '').length < 3 || (l.conf < 55 && !/\d/.test(l.texto));
 
-const sinVineta = t => t.replace(/^(?:[e•·«»*+\-–])\s+(?=\p{Lu})/u, '');
+const sinVineta = t => t.replace(/^(?:[e•·«»*+\-–√]|Y|v)\s+(?=\p{Lu})/u, '');
 // Une solo los renglones que llegan al margen derecho: así las listas no se mezclan
 function parrafos(lineas) {
   const r = [];
@@ -894,7 +911,7 @@ function secciones() {
   paginas.forEach((p, ip) => {
     if (abierta && abierta.archivo !== p.archivo) abierta = null;
     p.lineas.forEach((l, il) => {
-      const titulo = tituloSeccion(l.texto);
+      const titulo = l.rep ? null : tituloSeccion(l.texto);
       if (titulo) lista.push(abierta = { titulo, nombre: titulo && l.texto.trim().replace(/^[^\p{L}]*([IVXKLl1|]{1,6}\b[.):\-–—\s]*)?/u, '').replace(/[\s:.]+$/, ''), archivo: p.archivo, pagina: ip, linea: il, cuerpo: [] });
       else if (abierta && !l.rep && !esRuido(l) && !/cantidad.{0,12}precio|pedida.{0,8}unitario/.test(norm(l.texto)) && abierta.cuerpo.length < 90) abierta.cuerpo.push({ texto: l.texto.trim(), x1: l.x1, ancho: p.ancho });
     });
@@ -993,7 +1010,16 @@ function detectarUbicacion() {
   const nDist = buscar(dists, 'dist', [/distrito\s*(de\s+|:\s*)/g, /municipalidad distrital de\s+/g, /localidad\s*(de\s+|:\s*)/g]);
   const nProv = buscar(provs, 'prov', [/provincia\s*(de\s+|:\s*)/g, /municipalidad provincial de\s+/g]);
   const nDep = buscar(deps.map(dep => ({ dep })), 'dep', [/departamento\s*(de\s+|:\s*)/g, /gobierno regional (de\s+|del\s+)?/g, /region\s*(de\s+|:\s*)/g]);
-  if (!nDist && !nProv && !nDep) return { dep: '', prov: '', dist: '', origen: '' };
+  if (!nDist && !nProv && !nDep) {
+    // Sin "distrito de…": se acepta un distrito de nombre único en la dirección, la entidad o el membrete
+    const membrete = norm(paginas.flatMap(p => p.lineas.filter(l => l.rep && l.y0 < p.alto * 0.24).map(l => l.texto)).join(' '));
+    const unicos = dists.filter(x => norm(x.dist).length >= 6 && dists.filter(y => norm(y.dist) === norm(x.dist)).length === 1);
+    for (const f of [norm(direccion), norm(campos.entidad?.valor || ''), membrete]) {
+      const hit = unicos.filter(x => new RegExp('(^|[^a-z0-9])' + escReg(norm(x.dist)) + '(?![a-z0-9])').test(f)).sort((a, b) => b.dist.length - a.dist.length)[0];
+      if (hit) return { ...hit, origen: `Deducido del nombre «${hit.dist}», que es único en la lista oficial. Confírmalo.` };
+    }
+    return { dep: '', prov: '', dist: '', origen: '' };
+  }
 
   const encaja = x => (!nDep || norm(x.dep) === nDep) && (!nProv || norm(x.prov) === nProv);
   const deDist = nDist ? dists.filter(x => norm(x.dist) === nDist && encaja(x)) : [];
@@ -1013,6 +1039,16 @@ function recordarLugar() {
   catch (e) { /* sin almacenamiento */ }
 }
 
+const limpiarObjeto = v => v.replace(/^(?:[^\p{L}\d"“¿(]+|\p{L}\s+(?=\p{Lu}))/u, '').replace(/\s+/g, ' ').trim().slice(0, 450);
+const FRASES = {
+  lugar: (t, n) => /entreg|recepcion|verific|ubicad|domicili/.test(n) && /almac|\bav\b|avenida|jiron|\bjr\b|calle|sede|local|oficina/.test(n),
+  plazo: (t, n) => /plazo/.test(n) && RE_PLAZO.test(t) && /entrega|ejecucion|prestacion/.test(n),
+  pago: (t, n) => /\bpago\b/.test(n) && /dias|conformidad|factura|comprobante/.test(n) && /realiza|efectu|abon/.test(n),
+  garantiacom: (t, n) => /garantia/.test(n) && /(meses|anos|dias)/.test(n) && !/fiel cumplimiento|vicios/.test(n),
+  penalidades: (t, n) => /penalidad/.test(n) && /(mora|retraso|diaria)/.test(n),
+  responsabilidad: (t, n) => /vicios ocultos/.test(n) && /responsab|plazo/.test(n),
+  conformidad: (t, n) => /conformidad/.test(n) && /(otorg|emit|brind)/.test(n)
+};
 function candidatos(campo) {
   const lista = [];
   const claves = reglas[campo.id].map(k => norm(k.trim())).filter(Boolean);
@@ -1030,12 +1066,16 @@ function candidatos(campo) {
       cuerpo = cuerpo.slice(i, fin < 0 ? undefined : fin);
       cuerpo = [{ ...cuerpo[0], texto: cuerpo[0].texto.replace(sub, '') }, ...cuerpo.slice(1)];
     }
+    // Un mismo título puede cubrir "conformidad y forma de pago": cada dato se queda con su parte
+    const iPago = cuerpo.findIndex((l, j) => j > 0 && /^(forma de pago|el pago se realiza)/i.test(l.texto));
+    if (iPago > 0 && campo.id === 'conformidad') cuerpo = cuerpo.slice(0, iPago);
+    if (iPago > 0 && campo.id === 'pago') cuerpo = cuerpo.slice(iPago);
     // La tabla de bienes ya se muestra aparte
     if (campo.id === 'caracteristicas') cuerpo = cuerpo.filter(l => !leerFila(l.texto, true) &&
       !/descripcion de los bienes|descripcion.*cantidad|cantidad.*descripcion/.test(norm(l.texto)));
     if (!cuerpo.length) return;
     let valor = parrafos(cuerpo);
-    if (campo.id === 'objeto') valor = valor.replace(/\n(?=\p{Ll})/gu, ' ').split('\n').slice(0, 4).join(' ').slice(0, 450);
+    if (campo.id === 'objeto') valor = valor.replace(/\n(?=\p{Ll})/gu, ' ').split('\n').slice(0, 4).join(' ').replace(/^(?:[^\p{L}\d"“¿(]+|\p{L}\s+(?=\p{Lu}))/u, '').slice(0, 450);
     lista.push({ valor, nombre: s.nombre, puntos: 40 - orden, pagina: s.pagina, linea: s.linea });
   });
   // Cuadros "título | contenido": son lo más fiable cuando existen
@@ -1045,9 +1085,14 @@ function candidatos(campo) {
     if (orden < 0 && campo.id === 'conformidad' && /unidad|area/.test(n) && /conformidad/.test(norm(f.valor))) orden = 0;
     if (orden < 0 || (campo.excluye && n.includes(campo.excluye)) || (campo.id === 'objeto' && f.valor.length < 20)) return;
     if (campo.tipo === 'monto' && !RE_MONTO.test(f.valor)) return;
-    const valor = campo.tipo === 'monto' ? f.valor.match(RE_MONTO)[0] : campo.id === 'objeto' ? f.valor.replace(/\n/g, ' ').slice(0, 450) : f.valor;
+    const valor = campo.tipo === 'monto' ? f.valor.match(RE_MONTO)[0] : campo.id === 'objeto' ? limpiarObjeto(f.valor.replace(/\n/g, ' ')) : f.valor;
     lista.push({ valor, nombre: f.etiqueta, forma: true, puntos: 60 - orden, pagina: f.pagina, linea: f.linea });
   });
+  // Respaldo por significado: si el apartado no tiene un título reconocible (columnas, OCR dañado), se busca la frase que lo dice
+  if (FRASES[campo.id]) {
+    const hs = oraciones().filter(o => o.texto.length > 25 && FRASES[campo.id](o.texto, norm(o.texto)));
+    if (hs.length) lista.push({ valor: hs[0].texto, nombre: 'frase', puntos: 12, pagina: hs[0].pagina, linea: hs[0].linea });
+  }
   if (campo.id === 'experiencia' || campo.id === 'similares') {
     const si = campo.id === 'similares'
       ? n => /similares/.test(n) && /se consider|similares a |bienes similares (los|las|:)|(ventas?|contrataciones?) de bienes similares/.test(n)
@@ -1128,6 +1173,10 @@ function candidatos(campo) {
     if (campo.id === 'entidad' && ip === 0) puntos += 5;
     if (puntos > 0 && valor) lista.push({ valor, puntos, pagina: ip, linea: il });
   }));
+  if (campo.id === 'entidad') lista.forEach(c => {
+    const k = compacto(c.valor);
+    c.puntos += Math.min(10, 3 * lista.filter(o => o !== c && distancia(compacto(o.valor), k) <= Math.floor(k.length * 0.12)).length);
+  });
   lista.sort((a, b) => b.puntos - a.puntos || a.pagina - b.pagina);
   const unicos = [];
   lista.forEach(c => {
@@ -1176,6 +1225,11 @@ function extraer() {
     valor: conFicha.map(m => `${m.item ? m.item + '. ' : ''}${m.descripcion}\n${m.detalle.map(d => d.t).join('\n')}`).join('\n\n'),
     pagina: conFicha[0].pagina, linea: conFicha[0].linea, nivel: 'alta'
   });
+  const conCar = materiales.filter(m => m.erp && m.detalle && m.detalle.length && caracteristicas(m.detalle).length);
+  if (conCar.length && !car.manual && !car.revisado) Object.assign(car, {
+    valor: conCar.map(m => `${m.item ? m.item + '. ' : ''}${m.descripcion}\n` + caracteristicas(m.detalle).flatMap(g => g.cuerpo.map(b => b.tipo === 'kv' ? b.k + ': ' + b.v : b.t)).join('\n')).join('\n\n'),
+    pagina: conCar[0].pagina, linea: conCar[0].linea, nivel: 'alta'
+  });
   const piden = materiales.filter(m => !m.erp && (m.detalle || []).some(d => /ficha (tecnica|de calidad)/.test(norm(d.t))));
   const fic = campos.fichas;
   if (piden.length && !fic.manual && !fic.revisado) {
@@ -1222,6 +1276,8 @@ const UND_ERP = { BOL:'Bolsa', BL:'Bolsa', UND:'Unidad', UN:'Unidad', KG:'Kilogr
 // Se separan probando qué corte hace que cantidad × precio = total.
 function leerFilaERP(texto, itemPrevio = '', cantCol = '', ccPrevio = '') {
   const t = texto.replace(/[|[\]_]+/g, ' ').trim().split(/\s+/);
+  // "28000310" = ítem 28 + código 000310 sin espacio
+  if (/^\d{7,9}$/.test(t[0] || '') && t[0].length - 6 <= 3 && t.length > 4) { const k = t.shift(); t.unshift(k.slice(-6)); t.unshift(k.slice(0, -6)); }
   let item = '';
   if (t.length > 1 && /^\d{1,3}$/.test(t[0]) && /^\d{4,7}$/.test(t[1])) item = t.shift();
   else if (/^\d{5,7}$/.test(t[0] || '')) item = itemPrevio;
@@ -1357,6 +1413,11 @@ function extraerMateriales() {
     const cuadros = [...unicas.values()];
     if (cuadros.length && (cuadros.length >= 3 || cuadros.length >= lista.length)) lista = cuadros.map(({ zonas, ...f }) => f);
   }
+  if (lista.length && lista.every(m => !m.item)) lista.forEach((m, i) => { m.item = String(i + 1); });
+  lista.forEach(m => {
+    const u = String(m.unidad || '').trim();
+    if (u && !RE_UNIDAD.test(u) && !RE_UND_TXT.test(u) && !Object.values(UND_ERP).includes(u)) m.dudoso = true;
+  });
   materiales = [...lista, ...manuales];
   fichasNumeradas();
 }
@@ -1839,9 +1900,11 @@ function descargar(nombre, texto) {
 }
 function vEntrenar(v) {
   const aviso = h('span', { className: 'suave', role: 'status' });
-  const areas = {};
+  const areas = {}, areasIdent = {};
   const aplicar = () => {
     CAMPOS.forEach(c => { reglas[c.id] = areas[c.id].value.split('\n').map(x => x.trim()).filter(Boolean); });
+    IDENT.filter(d => d.claves.length).forEach(d => { identAprendido[d.id] = areasIdent[d.id].value.split('\n').map(x => norm(x.trim())).filter(Boolean); });
+    aplicarClavesIdent(); guardarClavesIdent();
     const ok = guardarReglas(); extraer();
     aviso.textContent = (ok ? 'Reglas guardadas' : 'Reglas aplicadas solo en esta sesión') + ' y datos extraídos de nuevo. Lo editado o revisado no se cambió.';
   };
@@ -1863,6 +1926,11 @@ function vEntrenar(v) {
         h('button', { onclick: () => importar.click() }, 'Importar reglas'),
         h('button', { onclick: () => { if (confirm('¿Borrar lo aprendido y volver a las reglas originales?')) { reglas = reglasBase(); guardarReglas(); extraer(); pintar(); } } }, 'Restaurar originales'),
         importar, aviso)),
+    h('div', { className: 'caja' }, h('p', {}, 'Palabras que anuncian los datos de identificación (RUC, razón social, fecha, importe). Las que aprendes con el botón «Aprender» aparecen aquí, arriba de las originales.'),
+      h('div', { className: 'reglas' }, IDENT.filter(d => d.claves.length).map(d => {
+        areasIdent[d.id] = h('textarea', { rows: 6, value: d.claves.join('\n'), 'aria-label': d.titulo });
+        return h('div', {}, h('b', {}, d.titulo), areasIdent[d.id]);
+      }))),
     h('div', { className: 'reglas' }, CAMPOS.map(c => {
       areas[c.id] = h('textarea', { rows: 6, value: reglas[c.id].join('\n'), 'aria-label': c.titulo });
       return h('div', { className: 'caja', style: 'margin:0' }, h('b', {}, c.titulo), areas[c.id]);
@@ -1872,12 +1940,21 @@ function vEntrenar(v) {
 /* =============== Capa semántica: identificación, validación, confianza y evidencia =============== */
 const UMBRAL = 0.6; // por debajo de esto el JSON entrega null
 const IDENT = [
-  { id:'ruc', titulo:'RUC', tipo:'ruc', claves:['numero de ruc','nro de ruc','ruc n','registro unico de contribuyentes','registro unico del contribuyente','ruc'] },
+  { id:'ruc', titulo:'RUC', tipo:'ruc', claves:['numero de ruc','nro de ruc','ruc n','numero de registro unico de contribuyentes','registro unico de contribuyentes','registro unico del contribuyente','r.u.c','ruc'] },
   { id:'ruc_proveedor', titulo:'RUC del proveedor o destinatario', tipo:'ruc', claves:[] },
-  { id:'razon_social', titulo:'Razón social', tipo:'razon', claves:['razon social','denominacion social','nombre o razon social','nombre de la empresa','nombre de empresa','nombre de la entidad'] },
-  { id:'fecha_emision', titulo:'Fecha de emisión', tipo:'fecha', claves:['fecha de emision','fecha emision','emitido el','fecha de publicacion','fecha del requerimiento','fecha'] },
-  { id:'importe_total', titulo:'Importe total', tipo:'importe', claves:['importe total','monto total','total a pagar','valor referencial','cuantia de la contratacion','valor estimado','precio total','total s/','importe'] }
+  { id:'razon_social', titulo:'Razón social', tipo:'razon', claves:['razon social','denominacion social','razon o denominacion social','denominacion o razon social','nombre o razon social','apellidos y nombres o razon social','nombre de la empresa','nombre de empresa','nombre del proveedor','nombre del postor','empresa proveedora','nombre de la entidad'] },
+  { id:'fecha_emision', titulo:'Fecha de emisión', tipo:'fecha', claves:['fecha de emision','fecha emision','emitido el','fecha de expedicion','fecha de elaboracion','fecha de registro','fecha de solicitud','fecha de publicacion','fecha del requerimiento','fecha'] },
+  { id:'importe_total', titulo:'Importe total', tipo:'importe', claves:['importe total','monto total','total a pagar','importe a pagar','monto a pagar','total general','total venta','valor referencial','cuantia de la contratacion','valor estimado','monto del contrato','monto contratado','precio total','total oferta','total s/','importe'] }
 ];
+/* Frases aprendidas por el usuario para los datos de identificación (se guardan en este navegador) */
+const CLAVE_IDENT = 'lector-licitaciones-ident-v1';
+const identBase = Object.fromEntries(IDENT.map(d => [d.id, [...d.claves]]));
+let identAprendido = (() => { try { return JSON.parse(localStorage.getItem(CLAVE_IDENT) || '{}'); } catch (e) { return {}; } })();
+function aplicarClavesIdent() {
+  IDENT.forEach(d => { d.claves = [...new Set([...(identAprendido[d.id] || []), ...identBase[d.id]])]; });
+}
+function guardarClavesIdent() { try { localStorage.setItem(CLAVE_IDENT, JSON.stringify(identAprendido)); return true; } catch (e) { return false; } }
+aplicarClavesIdent();
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
 
 // Distancia de edición, para reconocer etiquetas con errores de OCR
@@ -1947,7 +2024,9 @@ function valorDe(tipo, t, conEtiqueta) {
   const m = t.match(RE_RAZON);
   if (m) return { valor: m[0].trim(), valido: true };
   const libre = t.replace(/^[\s:.\-|]+/, '').split(/\s{3,}|\bRUC\b/i)[0].trim();
-  return conEtiqueta && /^\p{Lu}[\p{L}\d .,&'\-]{5,}$/u.test(libre) ? { valor: libre, valido: false } : null;
+  // Un nombre de empresa es corto y casi todo en mayúsculas iniciales: una oración no cuenta
+  const pal = libre.split(/\s+/), propias = pal.filter(w => /^[\p{Lu}\d&(]/u.test(w) || /^(de|del|la|las|los|el|y|e|&)$/i.test(w)).length;
+  return conEtiqueta && pal.length <= 9 && propias / pal.length >= 0.75 && /^\p{Lu}[\p{L}\d .,&'\-]{5,}$/u.test(libre) ? { valor: libre, valido: false } : null;
 }
 
 // La etiqueta puede tener el valor al lado, debajo (formularios y tablas) o no existir
@@ -1987,6 +2066,30 @@ function candidatosIdent(def) {
       if (v) agregar(v, def.tipo === 'ruc' ? 0.7 : 0.55, texto);
     }
   }));
+  // Cuadros "título | contenido": el valor está en la casilla de al lado, sin importar en qué parte de la hoja esté
+  formularios.forEach(f => {
+    const n = norm(f.etiqueta), k = def.claves.findIndex(x => n.includes(x));
+    if (k < 0 || (def.tipo === 'fecha' && /requerid|limite|maxim|entrega|vencim|inicio|fin\b/.test(n))) return;
+    const v = valorDe(def.tipo, f.valor.replace(/\n/g, ' '), true), p = paginas[f.pagina];
+    if (!v) return;
+    const calidad = p.metodo === 'ocr' ? 0.8 : 1;
+    let c = (0.94 - Math.min(0.09, k * 0.01)) * calidad;
+    if (!v.valido) c = def.tipo === 'ruc' ? Math.min(c, 0.35) : c - 0.15;
+    lista.push({ ...v, confianza: c, pagina: f.pagina, linea: f.linea, fragmento: f.etiqueta + ': ' + f.valor.slice(0, 120), rol: def.tipo === 'ruc' ? rolDe(p, f.linea) : '' });
+  });
+  // Importe sin etiqueta exacta: renglón que empieza con "total" y trae un monto
+  if (def.tipo === 'importe') paginas.forEach((p, ip) => p.lineas.forEach((l, il) => {
+    if (l.rep || !/^\s*(sub\s?)?total\b/i.test(norm(l.texto))) return;
+    const v = valorDe('importe', l.texto, false);
+    if (v) lista.push({ ...v, confianza: (/^\s*sub/i.test(norm(l.texto)) ? 0.45 : 0.62) * (p.metodo === 'ocr' ? 0.85 : 1), pagina: ip, linea: il, fragmento: l.texto, rol: '' });
+  }));
+  // Fecha sin etiqueta: la primera que aparece cerca del encabezado de la primera hoja (confianza baja: se pide revisar)
+  if (def.tipo === 'fecha' && paginas[0]) paginas[0].lineas.some((l, il) => {
+    if (l.rep || l.y0 > paginas[0].alto * 0.35) return false;
+    const v = valorDe('fecha', l.texto, false);
+    if (v) lista.push({ ...v, confianza: 0.5, pagina: 0, linea: il, fragmento: l.texto, rol: '' });
+    return !!v;
+  });
   return lista;
 }
 
@@ -2001,6 +2104,10 @@ function rolDe(p, il) {
 }
 
 function ordenarCandidatos(lista) {
+  // Un valor que se repite en varias hojas (membrete, pie) es más fiable que uno que aparece una sola vez
+  const veces = {};
+  lista.forEach(c => { const k = String(c.valor); (veces[k] = veces[k] || new Set()).add(c.pagina); });
+  lista.forEach(c => { const n = veces[String(c.valor)].size; if (n > 1 && c.confianza >= 0.4) c.confianza = Math.min(0.97, c.confianza + Math.min(0.2, 0.06 * (n - 1))); });
   lista.sort((a, b) => b.confianza - a.confianza || a.pagina - b.pagina);
   const unicos = lista.filter((c, i) => lista.findIndex(x => x.valor === c.valor) === i);
   // Dos valores distintos igual de probables: no se puede decidir solo
@@ -2021,13 +2128,14 @@ function extraerIdentidad() {
 }
 
 // Comprueba formato y coherencia; devuelve el problema o ''
+const NUM_LETRAS = '(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|veinticuatro|treinta|sesenta|noventa)';
 function validar(id, valor) {
   if (!valor) return '';
   if (id.startsWith('ruc')) return rucValido(String(valor)) ? '' : 'El dígito verificador del RUC no coincide.';
   if (id === 'fecha_emision') return leerFecha(String(valor)) ? '' : 'La fecha no es válida.';
   if (id === 'importe_total' || id === 'monto') return numero(valor) > 0 ? '' : 'No es un importe válido.';
-  if (id === 'plazo') return /\d\s*\)?\s*(d[ií]as?|semanas?|mes(es)?|años?|horas)|inmediat/i.test(valor) ? '' : 'No indica una duración.';
-  if (id === 'garantiacom') return /\d\s*\)?\s*(d[ií]as?|mes(es)?|años?)|no corresponde|no aplica/i.test(valor) ? '' : 'No indica una duración.';
+  if (id === 'plazo') return new RegExp('(\\d|\\b' + NUM_LETRAS + ')\\s*\\)?\\s*(d[ií]as?|semanas?|mes(es)?|años?|horas)|inmediat', 'i').test(valor) ? '' : 'No indica una duración.';
+  if (id === 'garantiacom') return new RegExp('(\\d|\\b' + NUM_LETRAS + ')\\s*\\)?\\s*(d[ií]as?|mes(es)?|a[ñn]os?)|no corresponde|no aplica', 'i').test(valor) ? '' : 'No indica una duración.';
   return '';
 }
 function confianzaCampo(id) {
@@ -2064,6 +2172,28 @@ function resultadoJSON() {
   return r;
 }
 
+// Si corriges un dato, el sistema busca ese valor en el texto y guarda la palabra que lo anunciaba
+function aprenderEtiqueta(def, d, boton) {
+  const valor = String(d.valor ?? '').trim(), v = compacto(valor);
+  if (v.length < 4) { boton.textContent = 'Escribe el valor'; return; }
+  for (const p of paginas) for (let i = 0; i < p.lineas.length; i++) {
+    const t = p.lineas[i].texto, n = norm(t);
+    let pos = n.indexOf(norm(valor));
+    if (def.tipo === 'importe' && numero(valor) > 0) { const m = [...t.matchAll(/\d[\d.,' ]*\d|\d/g)].find(x => numero(x[0]) === numero(valor)); pos = m ? m.index : -1; }
+    if (pos < 0 && !compacto(t).includes(v)) continue;
+    // La etiqueta es lo que está antes del valor en esa línea, o la línea anterior si la etiqueta está encima
+    let antes = (pos > 0 ? t.slice(0, pos) : '').replace(/[:.\-–|\s]+$/, '').trim();
+    if (antes.split(/\s+/).length > 6) antes = antes.split(/\s+/).slice(-4).join(' ');
+    if (compacto(antes).length < 3 && i > 0) antes = p.lineas[i - 1].texto.replace(/[:.\-–|\s]+$/, '').split(/\s+/).slice(-4).join(' ');
+    const clave = norm(antes).replace(/[^a-z0-9 \/.]/g, '').trim();
+    if (clave.length < 3) continue;
+    identAprendido[def.id] = [clave, ...(identAprendido[def.id] || []).filter(x => x !== clave)];
+    aplicarClavesIdent(); const ok = guardarClavesIdent();
+    boton.textContent = ok ? 'Aprendido: «' + clave + '»' : 'Aprendido en esta sesión';
+    return;
+  }
+  boton.textContent = 'No lo encontré en el texto';
+}
 function bloqueIdentidad() {
   const filas = IDENT.map(def => {
     const d = ident[def.id], problema = validar(def.id, d.valor), conf = d.manual ? 1 : d.confianza;
@@ -2078,7 +2208,8 @@ function bloqueIdentidad() {
       h('div', {}, h('input', { value: d.valor ?? '', placeholder: 'No se encontró en el texto leído', 'aria-label': def.titulo, style: 'width:100%',
         oninput: e => { d.valor = e.target.value.trim() || null; d.manual = true; marcar(); } }),
         d.fragmento ? h('div', { className: 'suave' }, '«' + d.fragmento.slice(0, 160) + '»') : null),
-      h('div', { className: 'acciones' }, d.pagina != null ? h('button', { onclick: () => irA(d.pagina, d.linea) }, nombrePagina(paginas[d.pagina])) : null));
+      h('div', { className: 'acciones' }, d.pagina != null ? h('button', { onclick: () => irA(d.pagina, d.linea) }, nombrePagina(paginas[d.pagina])) : null,
+        h('button', { title: 'Busca este valor en el documento y recuerda la palabra que lo anuncia, para encontrarlo así en otros documentos', onclick: e => aprenderEtiqueta(def, d, e.target) }, 'Aprender')));
   });
   return h('details', { className: 'bloque', open: IDENT.some(def => ident[def.id].valor) }, h('summary', {}, 'Identificación del documento'), filas);
 }
